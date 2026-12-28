@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Almas do Trigal</title><meta name="description" content="Dois jogos calmos de ceifar trigo, para jogar no navegador.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Almendra:wght@700&display=swap">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:#2b1a17;color:#fbeecb;font:500 18px/1.45 "Alegreya Sans",Candara,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:100%}
+main{display:grid;grid-template-columns:1fr 1fr;min-height:420px}
+main a{position:relative;display:flex;flex-direction:column;justify-content:flex-start;padding:clamp(24px,5vw,64px);color:inherit;text-decoration:none;background:center/cover;text-shadow:0 2px 14px #1c0d06}
+main a::before{content:"";position:absolute;inset:0;background:linear-gradient(#24120ed9,#24120e00 62%)}
+main a:first-child{background-image:url(img/v1.jpg)}main a:last-child{background-image:url(img/v2.jpg)}
+main a>*{position:relative}
+h2{font:700 clamp(34px,4.6vw,60px)/1.05 Almendra,Georgia,serif;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 20px;max-width:34ch}
+b{align-self:flex-start;background:#f0b63e;color:#2b1608;border-radius:6px;padding:12px 26px;text-shadow:none}
+a:hover b{background:#ffca5a}a:focus-visible{outline:4px solid #a6f0e2;outline-offset:-4px}
+footer{padding:16px clamp(24px,5vw,64px);display:flex;gap:6px 28px;flex-wrap:wrap}footer a{color:#a6f0e2}
+@media(max-width:700px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr;min-height:600px}}
+</style></head><body>
+<main>
+<a href="v1/"><h2>Almas do Trigal</h2><p>Um campo inteiro, quatro estações e a foice cada vez mais leve.</p><b>Jogar</b></a>
+<a href="v2/"><h2>Almas do Trigal II</h2><p>Cinco capítulos, ratos, papéis escondidos e um banco para descansar.</p><b>Jogar</b></a>
+</main>
+<footer><a href="baixar/almas-do-trigal.zip" download>Baixar os dois jogos (.zip)</a><span>No celular, deitado fica melhor.</span></footer>
+</body></html>
