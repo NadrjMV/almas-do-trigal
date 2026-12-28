@@ -82,7 +82,7 @@ let now = 0, alive = 0, planted = 1, shown = 0, growAt = -99, dim = 0, dimTo = 1
 const H0 = new Float32Array(TOTAL); let mood = 0, near = null, back = 'jogo', view = 'melhorias', standT = 0;
 const rats = [], trail = [];
 const pl = { x: 0, z: 27, yaw: -.12, pitch: -.12, vx: 0, vz: 0, bob: 0 };
-const inp = { nx: 0, ny: 0, px: 0, py: 0, hold: false, over: false, drag: null, keys: {}, jx: 0, jz: 0 };
+const inp = { touch: matchMedia('(pointer:coarse)').matches, nx: 0, ny: 0, px: 0, py: 0, hold: false, over: false, drag: null, keys: {}, jx: 0, jz: 0 };
 const aim = { x: 0, z: 22, on: 0 }; let swing = 0, swingAge = 9, swingSide = 1;
 const spores = [], waves = [], parts = [], crows = [], deco = [];
 

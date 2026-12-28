@@ -42,7 +42,7 @@ const kind = new Uint8Array(TOTAL); // 0 viva, 1 ceifada, 2 murcha, 3 sem espiga
 const chunkT = new Float64Array(CN * CN).fill(-9);
 let now = 0, alive = 0, planted = 1, shown = 0, growAt = -99, dim = 0, dimTo = 1, mode = 'capa', hourT = 0, coolV = 0, coolH = 0, ending = 0;
 const pl = { x: 0, z: 27, yaw: -.12, pitch: -.12, vx: 0, vz: 0, bob: 0 };
-const inp = { nx: 0, ny: 0, px: 0, py: 0, hold: false, over: false, drag: null, keys: {}, jx: 0, jz: 0 };
+const inp = { touch: matchMedia('(pointer:coarse)').matches, nx: 0, ny: 0, px: 0, py: 0, hold: false, over: false, drag: null, keys: {}, jx: 0, jz: 0 };
 const aim = { x: 0, z: 22, on: 0 }; let swing = 0, swingAge = 9, swingSide = 1;
 const spores = [], waves = [], parts = [], crows = [], deco = [];
 
