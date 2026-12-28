@@ -29,10 +29,16 @@
 </div>
 
 <section id="arvore" class="tela" role="dialog" aria-label="Melhorias" hidden>
-  <header><nav role="tablist"><button id="a-melhorias" type="button" role="tab">Melhorias</button><button id="a-raizes" type="button" role="tab">Raízes</button><button id="a-papeis" type="button" role="tab">Papéis</button></nav><p id="saldo"><b id="n-almas2">0</b> almas</p><button id="f-arvore" type="button">Voltar ao campo</button></header>
+  <header><nav role="tablist"><button id="a-melhorias" type="button" role="tab">Melhorias</button><button id="a-raizes" type="button" role="tab">Raízes</button><button id="a-papeis" type="button" role="tab">Memórias</button></nav><p id="saldo"><b id="n-almas2">0</b> almas</p><button id="f-arvore" type="button">Voltar ao campo</button></header>
   <div id="rolo"><div id="galhos"><svg viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
   <div id="raizes" class="folha" hidden><div id="regra-c"><p id="regra"></p><div id="b-sem"><i></i></div></div><div id="grade"></div></div>
-  <div id="papeis" class="folha" hidden><div id="lista"></div></div>
+  <div id="papeis" class="folha" hidden>
+    <h2>Diário</h2><div id="diario"></div>
+    <h2>Papéis</h2><div id="lista"></div>
+    <h2>Foices</h2><div id="foices"></div>
+    <h2>Números</h2><div id="numeros"></div>
+    <h2>Levar para outro aparelho</h2><div id="copia"><button id="b-exportar" type="button">Salvar uma cópia</button><button id="b-importar" type="button">Abrir uma cópia</button><input id="v-arquivo" type="file" accept=".json,application/json" hidden><p id="m-copia" role="status">Abrir uma cópia substitui o progresso deste aparelho.</p></div>
+  </div>
   <footer id="ficha"><div><h3></h3><p id="f-desc"></p></div><p id="f-efeito"></p><button id="f-comprar" type="button"></button></footer>
 </section>
 
@@ -43,8 +49,9 @@
     <label for="v-efeitos">Efeitos e vento</label><input id="v-efeitos" type="range" min="0" max="1" step=".05">
     <label for="v-giro">Velocidade do olhar</label><input id="v-giro" type="range" min=".4" max="1.8" step=".1">
     <label for="v-qual">Gráficos</label><select id="v-qual"><option value="auto">Automático</option><option value="2">Bonito</option><option value="1">Equilibrado</option><option value="0">Leve</option></select>
-    <p class="teclas">Segure o botão do mouse para ceifar. Ande com W A S D. Leve o cursor até a lateral (ou use Q e E) para virar. F senta no banco, M esconde o mapa.</p>
-    <div class="linha"><button id="b-tela" type="button">Tela cheia</button><button id="b-zerar" type="button">Recomeçar do zero</button><button id="f-ajustes" type="button" class="forte">Continuar</button></div>
+    <p class="teclas toque">Segure o dedo no campo para ceifar e arraste para olhar. Ande com o círculo à esquerda.</p>
+    <p class="teclas mouse">Segure o botão do mouse para ceifar. Ande com W A S D. Leve o cursor até a lateral (ou use Q e E) para virar. F senta no banco, M esconde o mapa, P abre o modo foto.</p>
+    <div class="linha"><button id="b-foto" type="button">Modo foto</button><button id="b-tela" type="button">Tela cheia</button><button id="b-zerar" type="button">Recomeçar do zero</button><button id="f-ajustes" type="button" class="forte">Continuar</button></div>
   </div>
 </section>
 
@@ -53,7 +60,8 @@
 </section>
 
 <section id="papel" class="tela" role="dialog" aria-label="Papel encontrado" hidden><div class="carta"><h2 id="papel-t"></h2><p id="papel-b"></p><small id="papel-n"></small><button id="f-papel" type="button">Guardar</button></div></section>
-<section id="banco" hidden><p id="dica-banco">Fique o quanto quiser. Toque ou aperte uma tecla para levantar.</p></section>
+<section id="banco" hidden><p id="dica-banco">Fique o quanto quiser. Toque ou aperte uma tecla para levantar.</p><p id="fala" aria-live="polite"></p></section>
+<div id="foto" hidden><p id="m-foto" role="status"></p><label for="v-zoom">Aproximar</label><input id="v-zoom" type="range" min=".35" max="1.25" step=".01" value="1" dir="rtl"><button id="b-clicar" type="button" class="forte">Fotografar</button><button id="f-foto" type="button">Voltar</button></div>
 <div id="titulo" aria-live="polite"><h2></h2><p></p><small></small></div>
 
 <section id="capa">

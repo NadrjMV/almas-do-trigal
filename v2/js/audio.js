@@ -132,7 +132,8 @@ const Snd = (() => {
     const w = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(), lf = ac.createGain();
     w.buffer = noiseBuf; w.loop = true; f.type = 'bandpass'; f.frequency.value = 480; f.Q.value = .5; g.gain.value = .022; l.frequency.value = .085; lg.gain.value = .011; lf.gain.value = 190;
     l.connect(lg).connect(g.gain); l.connect(lf).connect(f.frequency); w.connect(f).connect(g).connect(fx); w.start(); l.start();
-    amb = { fxVerb: fv, next: ac.currentTime + 4 }; setVol(vol.music, vol.fx);
+    const ch = ac.createBufferSource(), hp = ac.createBiquadFilter(), cg = ac.createGain(); ch.buffer = noiseBuf; ch.loop = true; hp.type = 'highpass'; hp.frequency.value = 2600; cg.gain.value = 0; ch.connect(hp).connect(cg).connect(fx); ch.start();
+    amb = { chuva: cg, fxVerb: fv, next: ac.currentTime + 4 }; setVol(vol.music, vol.fx);
   }
   function nature(t) { // passarinhos de dia, grilos à noite
     const night = season === 2 || season === 4 || mood > .8, pan = ac.createStereoPanner(), g = ac.createGain(); pan.pan.value = rnd(-.8, .8); g.gain.value = 1; g.connect(pan); pan.connect(fx); pan.connect(amb.fxVerb);
@@ -161,6 +162,8 @@ const Snd = (() => {
     start, setVol, vol,
     season(s) { season = s; step = 0; bar = 0; mood = 0; },
     mood(m) { mood = m; },
+    chuva(v) { if (ac && amb) amb.chuva.gain.setTargetAtTime(v * .022, ac.currentTime, 2.2); },
+    rajada() { if (gate('r', 2)) return; swish(190, 620, 4.5, .20); },
     page() { if (gate('p', .3)) return; swish(2600, 900, .3, .06); const c = chord || { v: C.D[1], tr: 0 }; [3, 2, 1].forEach((k, i) => hit('piano', c.v[k] + c.tr + 12, ac.currentTime + .1 + i * .16, .16, 0, fx, 1)); },
     nibble() { if (gate('n', .5)) return; swish(3200, 2200, .06, .028, rnd(-.6, .6)); },
     pause(p) { if (ac) p ? ac.suspend() : ac.resume(); },

@@ -136,3 +136,22 @@ kbd{font:inherit;font-size:14px;opacity:.75;margin-left:4px}
 @keyframes vai{0%{opacity:0}18%,75%{opacity:1}100%{opacity:0}}
 @media(max-width:700px){#mapa{left:16px;right:auto;top:112px;bottom:auto;width:92px;height:92px}#arvore nav{width:100%;margin:0}#arvore nav button{font-size:20px;padding:8px 10px}#b-banco{bottom:240px}}
 @media(pointer:coarse){#mapa{left:16px;right:auto;top:112px;bottom:auto;width:92px;height:92px}}
+.toque{display:none}
+@media(pointer:coarse){.toque{display:block}.mouse{display:none}}
+
+/* memórias, final e foto */
+#papeis h2{font-size:28px;margin:30px auto 12px}#papeis h2:first-child{margin-top:4px}
+#diario,#numeros,#foices{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+#diario article{background:#ecdcb4;color:#33201a;padding:12px 12px 16px;border-radius:3px}
+#diario img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;margin-bottom:12px}
+#diario h3{font-size:23px}#diario small{font-size:15px;color:#6b4c38}
+#numeros article{background:#33211c;border-radius:10px;padding:16px}#numeros h3{font-size:23px}
+#papeis dl{margin:10px 0 0}#papeis dl div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}#papeis dd{margin:0;font-weight:700;text-align:right}
+#foices button{display:grid;grid-template-columns:34px 1fr;gap:2px 12px;align-items:center;text-align:left;padding:14px;background:#33211c}
+#foices i{grid-row:1/3;width:34px;height:34px;border-radius:50%}#foices small{font-size:15px;color:var(--suave)}
+#foices button:disabled{cursor:default;color:var(--suave)}#foices [aria-pressed=true]{background:#5b3b1c;box-shadow:inset 0 0 0 2px var(--ouro)}
+#copia{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}#copia p{color:var(--suave)}
+#banco #fala{bottom:24vh;font:700 clamp(24px,3.6vw,38px)/1.2 Almendra,Georgia,serif;opacity:0;transition:opacity 1.8s;text-wrap:balance}#banco #fala.ve{opacity:1}
+#foto{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#2b1a17e0;border-radius:10px;padding:10px 14px;max-width:calc(100vw - 24px)}
+#foto input{width:min(180px,26vw);accent-color:var(--ouro)}#foto p{position:absolute;left:0;right:0;bottom:100%;padding-bottom:12px;text-align:center;text-shadow:0 1px 8px #1c0d06}
+@media(max-width:700px){#foto{gap:8px;padding:8px}#foto label{display:none}#foto button{padding:8px 12px}}

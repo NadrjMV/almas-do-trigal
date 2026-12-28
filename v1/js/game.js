@@ -42,7 +42,7 @@ const kind = new Uint8Array(TOTAL); // 0 viva, 1 ceifada, 2 murcha, 3 sem espiga
 const chunkT = new Float64Array(CN * CN).fill(-9);
 let now = 0, alive = 0, planted = 1, shown = 0, growAt = -99, dim = 0, dimTo = 1, mode = 'capa', hourT = 0, coolV = 0, coolH = 0, ending = 0;
 const pl = { x: 0, z: 27, yaw: -.12, pitch: -.12, vx: 0, vz: 0, bob: 0 };
-const inp = { touch: matchMedia('(pointer:coarse)').matches, nx: 0, ny: 0, px: 0, py: 0, hold: false, over: false, drag: null, keys: {}, jx: 0, jz: 0 };
+const inp = { olhar: -.16, touch: matchMedia('(pointer:coarse)').matches, nx: 0, ny: 0, px: 0, py: 0, hold: false, over: false, drag: null, keys: {}, jx: 0, jz: 0 };
 const aim = { x: 0, z: 22, on: 0 }; let swing = 0, swingAge = 9, swingSide = 1;
 const spores = [], waves = [], parts = [], crows = [], deco = [];
 
@@ -124,7 +124,7 @@ function step(dt) {
   if (play) {
     G.time += dt; const K = inp.keys; let mx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + inp.jx, mz = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + inp.jz; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     let turn = (K.KeyE ? 1 : 0) - (K.KeyQ ? 1 : 0); if (inp.over && !inp.drag) { const e = Math.abs(inp.nx); if (e > .5) turn += Math.sign(inp.nx) * ((e - .5) / .5) ** 1.7 * 1.15; } inp.turn = lerp(inp.turn || 0, turn, 1 - Math.exp(-dt * 6)); pl.yaw += inp.turn * dt * 1.35 * G.opt.giro;
-    const tp = -.13 - (inp.over ? Math.max(-.25, inp.ny) * .20 : 0); pl.pitch = lerp(pl.pitch, tp, 1 - Math.exp(-dt * 2.2));
+    const tp = inp.touch ? inp.olhar : -.13 - (inp.over ? Math.max(-.25, inp.ny) * .20 : 0); pl.pitch = lerp(pl.pitch, tp, 1 - Math.exp(-dt * (inp.touch ? 22 : 2.2)));
     const v = val('passo'), c = Math.cos(pl.yaw), s = Math.sin(pl.yaw), k = 1 - Math.exp(-dt * 7); pl.vx = lerp(pl.vx, (c * mx + s * mz) * v, k); pl.vz = lerp(pl.vz, (s * mx - c * mz) * v, k); pl.x += pl.vx * dt; pl.z += pl.vz * dt;
     if (l > .1) G.seen.walk = (G.seen.walk || 0) + dt; const B = HALF + 2; pl.x = clamp(pl.x, -B, B); pl.z = clamp(pl.z, -B, B);
     for (const [o, r] of [[BARN, 8.4], [MILL, 3.7]]) { const dx = pl.x - o.x, dz = pl.z - o.z, d = Math.hypot(dx, dz); if (d < r) { pl.x = o.x + dx / d * r; pl.z = o.z + dz / d * r; } }
@@ -160,7 +160,7 @@ function hud() {
   const s = fmt(shown); if ($('n-almas').textContent !== s) $('n-almas').textContent = s; $('n-almas2').textContent = fmt(G.souls);
   const p = 1 - alive / planted; $('barra').firstElementChild.style.width = p * 100 + '%'; $('campo').textContent = `${(p * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% ceifado, ${SEASONS[G.season % 4].name.toLowerCase()}`;
   const n = NOS.filter(can).length, d = $('dispo'); d.hidden = !n; d.textContent = n;
-  let t = ''; if (mode === 'jogo') { if ((G.seen.cut || 0) < 4) t = inp.touch ? 'Toque e segure sobre o trigo para ceifar' : 'Segure o botão do mouse sobre o trigo para ceifar'; else if (n && !G.seen.buy) t = inp.touch ? 'Você já tem almas: toque em Melhorias' : 'Você já tem almas: aperte Tab e escolha uma melhoria'; else if ((G.seen.walk || 0) < 1.5) t = inp.touch ? 'Ande com o círculo à esquerda' : 'Ande com W A S D e leve o cursor à lateral para virar'; else if (ending) t = 'As últimas espigas se entregam'; } $('dica').hidden = !t; if ($('dica').textContent !== t) $('dica').textContent = t;
+  let t = ''; if (mode === 'jogo') { if ((G.seen.cut || 0) < 4) t = inp.touch ? 'Segure o dedo na tela para ceifar e arraste para olhar' : 'Segure o botão do mouse sobre o trigo para ceifar'; else if (n && !G.seen.buy) t = inp.touch ? 'Você já tem almas: toque em Melhorias' : 'Você já tem almas: aperte Tab e escolha uma melhoria'; else if ((G.seen.walk || 0) < 1.5) t = inp.touch ? 'Ande com o círculo à esquerda' : 'Ande com W A S D e leve o cursor à lateral para virar'; else if (ending) t = 'As últimas espigas se entregam'; } $('dica').hidden = !t; if ($('dica').textContent !== t) $('dica').textContent = t;
   for (const [id, cd, tot] of [['vento', coolV, 45 - L('folego') * 5], ['hora', coolH, 90]]) { let b = $('p-' + id); if (!L(id)) { b?.remove(); continue; } if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'p-' + id; b.innerHTML = svg(NO[id].ic) + '<i></i><kbd></kbd>'; b.lastChild.textContent = id === 'vento' ? 1 : 2; b.setAttribute('aria-label', NO[id].n); b.title = NO[id].n; b.addEventListener('click', () => { cast(id); b.blur(); }); $('poderes').append(b); } const k = clamp((cd - now) / tot, 0, 1); b.children[1].style.height = k * 100 + '%'; b.classList.toggle('pronto', !k); }
   if (mode === 'arvore') tree();
 }
@@ -196,9 +196,11 @@ function load() { try { const o = JSON.parse(localStorage.getItem(SAVE)); if (!o
 // ---------- entrada ----------
 function wire() {
   const cv = $('cena'), pos = e => { inp.px = e.clientX; inp.py = e.clientY; inp.nx = e.clientX / innerWidth * 2 - 1; inp.ny = e.clientY / innerHeight * 2 - 1; inp.over = true; inp.touch = e.pointerType === 'touch'; };
-  cv.addEventListener('pointerdown', e => { pos(e); if (e.button === 2) inp.drag = e.clientX; else inp.hold = true; try { cv.setPointerCapture(e.pointerId); } catch { } });
-  cv.addEventListener('pointermove', e => { if (inp.drag !== null) { pl.yaw -= (e.clientX - inp.drag) * .0035 * G.opt.giro; inp.drag = e.clientX; } pos(e); });
-  const up = e => { inp.hold = false; inp.drag = null; if (e.pointerType === 'touch') { inp.over = false; } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { inp.over = false; }); cv.addEventListener('contextmenu', e => e.preventDefault());
+  // toque: um dedo no campo ceifa no centro da tela e, arrastando, gira o olhar
+  const dedo = { id: null, x: 0, y: 0 };
+  cv.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { inp.touch = true; inp.over = false; if (dedo.id !== null) return; dedo.id = e.pointerId; dedo.x = e.clientX; dedo.y = e.clientY; inp.hold = true; try { cv.setPointerCapture(e.pointerId); } catch { } return; } pos(e); if (e.button === 2) inp.drag = e.clientX; else inp.hold = true; try { cv.setPointerCapture(e.pointerId); } catch { } });
+  cv.addEventListener('pointermove', e => { if (e.pointerType === 'touch') { if (e.pointerId !== dedo.id) return; pl.yaw += (e.clientX - dedo.x) * .0062 * G.opt.giro; inp.olhar = clamp(inp.olhar - (e.clientY - dedo.y) * .0042 * G.opt.giro, -.62, .30); dedo.x = e.clientX; dedo.y = e.clientY; return; } if (inp.drag !== null) { pl.yaw -= (e.clientX - inp.drag) * .0035 * G.opt.giro; inp.drag = e.clientX; } pos(e); });
+  const up = e => { if (e.pointerType === 'touch') { if (e.pointerId !== dedo.id) return; dedo.id = null; } inp.hold = false; inp.drag = null; if (e.pointerType === 'touch') { inp.over = false; } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { inp.over = false; }); cv.addEventListener('contextmenu', e => e.preventDefault());
   const j = $('manche'), k = j.firstElementChild, mv = e => { const r = j.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l; inp.jx = x; inp.jz = -y; k.style.transform = `translate(${x * 36}px,${y * 36}px)`; };
   j.addEventListener('pointerdown', e => { inp.touch = true; j.setPointerCapture(e.pointerId); mv(e); }); j.addEventListener('pointermove', e => { if (j.hasPointerCapture(e.pointerId)) mv(e); }); for (const t of ['pointerup', 'pointercancel']) j.addEventListener(t, () => { inp.jx = inp.jz = 0; k.style.transform = ''; });
   addEventListener('keydown', e => { if (mode === 'capa' || mode === 'fim' || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Tab' && mode !== 'ajustes') { e.preventDefault(); if (!e.repeat) show(mode === 'arvore' ? 'jogo' : 'arvore'); return; } if (e.code === 'Escape') { if (!e.repeat) show(mode === 'jogo' ? 'ajustes' : 'jogo'); return; } if (mode !== 'jogo') return; if (e.code === 'Digit1') cast('vento'); if (e.code === 'Digit2') cast('hora'); if (e.code === 'Space') { inp.hold = true; e.preventDefault(); } if (e.code.startsWith('Arrow')) e.preventDefault(); inp.keys[e.code] = true; });

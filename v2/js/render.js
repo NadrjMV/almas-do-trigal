@@ -219,7 +219,7 @@ const R = (() => {
     skyStep(s.dt);
     // câmera
     const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), cp = Math.cos(s.pitch), sp = Math.sin(s.pitch); cam.e = s.eye; cam.f = [sy * cp, sp, -cy * cp]; cam.r = [cy, 0, sy]; cam.u = V.cross(cam.r, cam.f);
-    const asp = RW / RH, fov = asp > 1 ? .98 : 1.15; cam.tan = [Math.tan(fov / 2) * asp, Math.tan(fov / 2)]; const vp = cam.vp = M.mul(M.persp(fov, asp, .06, 900), M.view(cam.e, cam.r, cam.u, cam.f));
+    const asp = RW / RH, fov = (asp > 1 ? .98 : 1.15) * (s.zoom || 1); cam.tan = [Math.tan(fov / 2) * asp, Math.tan(fov / 2)]; const vp = cam.vp = M.mul(M.persp(fov, asp, .06, 900), M.view(cam.e, cam.r, cam.u, cam.f));
     // sombra
     const sl = pal.sun, sr = V.norm(V.cross([0, 1, 0], sl)).map(x => x), su = V.cross(sl, sr); const sc = [sl[0] * 150, sl[1] * 150, sl[2] * 150]; sm = M.mul(M.ortho(88, 1, 330), M.view(sc, sr.map(x => -x), su, sl.map(x => -x)));
     const mill = M.mul(M.mul(M.tr(MILL.x, hgt(MILL.x, MILL.z), MILL.z), M.ry(.55)), M.mul(M.tr(0, 8, 2.95), M.rz(t * .32))), I = M.tr(0, 0, 0);
@@ -232,8 +232,8 @@ const R = (() => {
     // trigo: blocos visíveis, do mais perto ao mais longe
     const pl = [[vp[3] + vp[0], vp[7] + vp[4], vp[11] + vp[8], vp[15] + vp[12]], [vp[3] - vp[0], vp[7] - vp[4], vp[11] - vp[8], vp[15] - vp[12]], [vp[3] + vp[1], vp[7] + vp[5], vp[11] + vp[9], vp[15] + vp[13]], [vp[3] - vp[1], vp[7] - vp[5], vp[11] - vp[9], vp[15] - vp[13]]].map(p => { const l = Math.hypot(p[0], p[1], p[2]); return p.map(x => x / l); });
     const cs = CH * CELL, L0 = [7, 10, 15][q], L1 = [20, 30, 44][q], list = [[], [], []];
-    for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const x = (i + .5) * cs - HALF, z = (j + .5) * cs - HALF, y = hgt(x, z) + .5; if (pl.some(p => p[0] * x + p[1] * y + p[2] * z + p[3] < -4.3)) continue; const d = Math.hypot(x - cam.e[0], z - cam.e[2]), c = j * CN + i, l = d < L0 ? 0 : d < L1 ? 1 : 2; if (l === 2 && !chunkAlive[c] && !s.fresh(c)) continue; list[l].push([d, c]); }
-    use('wheat', { ...com, uW1: pal.w1, uW2: pal.w2, uW3: pal.w3, uStem: pal.stem, uGr: pal.g2, uGold: s.gold, uGrow: s.grow, uFar: 0 });
+    for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const x = (i + .5) * cs - HALF, z = (j + .5) * cs - HALF, y = hgt(x, z) + .5; if (pl.some(p => p[0] * x + p[1] * y + p[2] * z + p[3] < -4.3)) continue; const d = Math.hypot(x - cam.e[0], z - cam.e[2]), c = j * CN + i, l = d < L0 ? 0 : d < L1 ? 1 : 2; if (l === 2 && !s.flor && !chunkAlive[c] && !s.fresh(c)) continue; list[l].push([d, c]); }
+    use('wheat', { ...com, uW1: pal.w1, uW2: pal.w2, uW3: pal.w3, uStem: pal.stem, uGr: pal.g2, uGold: s.gold, uGrow: s.grow, uFlor: s.flor, uRaj: s.raj, uFar: 0 });
     for (let l = 0; l < 3; l++) { const g = B.wheat[l]; if (!list[l].length) continue; if (l === 2) gl.uniform1f(P.wheat.u.uFar[0], 1); list[l].sort((a, b) => a[0] - b[0]); gl.bindVertexArray(g.a); for (const [, c] of list[l]) { gl.bindBuffer(gl.ARRAY_BUFFER, B.inst); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, c * 4096); gl.bindBuffer(gl.ARRAY_BUFFER, B.state); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 0, c * 2048); gl.drawElementsInstanced(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0, 256); } }
     use('ground', { ...com, uField: T.field, uNoise: T.n2, uSoil: pal.soil, uG1: pal.g1, uG2: pal.g2, uW2: pal.w2, uHalf: HALF }); gl.bindVertexArray(B.ground.a); gl.drawElements(gl.TRIANGLES, B.ground.n, gl.UNSIGNED_SHORT, 0);
     if (s.birds) { gl.bindBuffer(gl.ARRAY_BUFFER, B.birdI); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bd, 0, s.birds * 8); use('bird', { ...com, uFur: [.012, .010, .014] }); gl.bindVertexArray(B.bird.a); gl.drawArraysInstanced(gl.TRIANGLES, 0, B.bird.n, s.birds); }
@@ -246,7 +246,7 @@ const R = (() => {
     use('mote', { ...com, uMote: pal.mote.map(x => x * .8), uFly: pal.night }); gl.bindVertexArray(B.mote); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 260);
     if (s.parts) { gl.bindBuffer(gl.ARRAY_BUFFER, B.partI); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pd, 0, s.parts * 9); use('part', com); gl.bindVertexArray(B.part); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.parts); }
     gl.disable(gl.BLEND); gl.depthMask(true);
-    if (s.scythe) { gl.clear(gl.DEPTH_BUFFER_BIT); const C = new Float32Array([...cam.r, 0, ...cam.u, 0, ...cam.f.map(x => -x), 0, ...cam.e, 1]); use('mesh', { ...com, uM: M.mul(C, s.scythe), uNoSh: 1 }); gl.bindVertexArray(B.scythe.a); gl.drawArrays(gl.TRIANGLES, 0, B.scythe.n); }
+    if (s.scythe) { gl.clear(gl.DEPTH_BUFFER_BIT); const C = new Float32Array([...cam.r, 0, ...cam.u, 0, ...cam.f.map(x => -x), 0, ...cam.e, 1]); use('mesh', { ...com, uM: M.mul(C, s.scythe), uNoSh: 1, uLam: s.foice.lam, uCabo: s.foice.cabo, uBri: s.foice.bri }); gl.bindVertexArray(B.scythe.a); gl.drawArrays(gl.TRIANGLES, 0, B.scythe.n); }
     // pós
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, FB.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, FB.res); gl.blitFramebuffer(0, 0, RW, RH, 0, 0, RW, RH, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(B.none); let src = T.res, sw = RW, sh = RH;

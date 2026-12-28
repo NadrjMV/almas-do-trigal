@@ -33,13 +33,15 @@ vec3 fogged(vec3 c, vec3 w){
 SH.wheatV = SH.common + `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aM;
 layout(location=3) in vec4 iA; layout(location=4) in vec2 iS;
-uniform vec4 uAim; uniform float uGold, uGrow, uFar; uniform vec3 uW1,uW2,uW3,uStem,uGr;
+uniform vec4 uAim; uniform float uGold, uGrow, uFar, uFlor, uRaj; uniform vec3 uW1,uW2,uW3,uStem,uGr;
 out vec3 vC; out vec3 vN; out vec3 vW; out vec3 vK;
 void main(){
   float rnd=iA.z, h=iA.w, dead=iS.y, age=dead>.5?max(0.,uT-iS.x):0.;
   bool grass=dead>2.5; if(grass){dead=0.;age=0.;} bool alive=dead<.5||age<=0.;
+  bool flor=dead>.5&&age>4.&&fract(rnd*91.7)<uFlor; float fl=flor?smoothstep(4.,11.,age-fract(rnd*37.)*1.5)*smoothstep(0.,.03,uFlor-fract(rnd*91.7)):0.; if(flor){dead=0.;alive=true;}
   if(uFar>.5&&!alive&&age>1.3){gl_Position=vec4(2.,2.,2.,0.);return;}
   vec3 p=aP, n=aN; float part=aM.x; if(grass){ if(part<.5||part>1.5||uFar>.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.xz*=1.35; p.y*=.85; }
+  if(flor&&part>1.5){p.y=.74+(p.y-.74)*.28;p.xz*=1.9;}
   float yaw=rnd*233.; float c=cos(yaw), s=sin(yaw);
   p.xz=mat2(c,s,-s,c)*p.xz; n.xz=mat2(c,s,-s,c)*n.xz;
   float dR=distance(iA.xy,uEye.xz);
@@ -53,6 +55,7 @@ void main(){
   vec2 wd=normalize(vec2(.86,.5));
   float ra=rnd*611.; vec2 rd=vec2(cos(ra),sin(ra));
   vec2 bv=rd*(.16+.34*fract(rnd*57.))+wd*(.2+.24*g1+.07*g2)*(1.-rot);
+  bv+=wd*uRaj*(.55+.35*g1)*(1.-rot);
   bv+=rd*rot*(2.0+1.3*fract(rnd*131.));
   vec2 away=iA.xy-uEye.xz; float ad=length(away);
   bv+=away/max(ad,.01)*smoothstep(1.15,.25,ad)*1.7*(1.-rot);
@@ -64,6 +67,7 @@ void main(){
   float nl=dot(n.xz,d), nm=dot(n.xz,q);
   n=vec3(d.x*(nl*ca+n.y*sa)+q.x*nm, n.y*ca-nl*sa, d.y*(nl*ca+n.y*sa)+q.y*nm);
   o*=h*(1.-.22*rot)*vec3(mix(.4,1.,grow),grow,mix(.4,1.,grow));
+  if(flor) o*=.55*fl;
   float glow=0.;
   if(dead>.5&&dead<1.5&&age>0.&&aP.y>.13){
     float fa=1.45*smoothstep(0.,.5,age), sh=1.-smoothstep(.42,.95,age);
@@ -77,11 +81,14 @@ void main(){
   float v=aM.y, hy=clamp(o.y/max(h,.01),0.,1.1);
   vec3 col=part>1.5? mix(uW1,mix(uW2,uW3,v*v),smoothstep(0.,.75,v)) : mix(uStem*.55,uStem,v);
   if(part<.5) col=mix(col,uW2*.8,smoothstep(.45,1.,v));
+  if(flor&&part>1.5){float q=fract(rnd*313.); col=(q<.42?vec3(.58,.34,.80):q<.78?vec3(.95,.89,.76):vec3(.86,.17,.11))*(.62+.38*v);}
+  if(flor&&part<1.5) col=uGr*(.6+.7*v);
   if(grass) col=mix(uGr*.5,uGr*1.35,v);
   col*=.86+.28*fract(rnd*17.3);
   col=mix(col,col*vec3(1.08,.86,.72),fract(rnd*7.7)*.5);
   float sh=min(shadowAt(w+vec3(0.,.3,0.)),1.)*cloudSh(iA.xy);
   float ao=mix(.26,1.,smoothstep(.12,.85,hy));
+  if(flor) ao=.9;
   vec3 V=normalize(w-uEye);
   float nl2=max(dot(n,uSun)*.62+.38,0.);
   float back=pow(max(dot(V,uSun),0.),4.);
@@ -93,7 +100,7 @@ void main(){
   vec3 mid=uW1*vec3(.62,.22,.30)*(lit*.5+amb)*ao;
   col=mix(mix(col,mid,smoothstep(0.,.35,rot)),ink*(lit+amb)*1.6,smoothstep(.3,1.,rot));
   vec3 em=vec3(0.);
-  if(alive&&part>1.5){
+  if(alive&&!flor&&part>1.5){
     float ins=smoothstep(uAim.z,uAim.z*.72,distance(iA.xy,uAim.xy))*uAim.w;
     em+=uW3*ins*(.16+.30*v);
     if(rnd<uGold) em+=vec3(1.9,1.25,.35)*(.55+.35*sin(uT*2.4+rnd*9000.))*(.4+v);
@@ -143,7 +150,7 @@ layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2)
 uniform mat4 uM; out vec3 vW,vN,vL,vLN; out vec4 vC;
 void main(){ vec4 w=uM*vec4(aP,1.); vW=w.xyz; vN=mat3(uM)*aN; vL=aP; vLN=aN; vC=aC; gl_Position=uVP*w; }`;
 SH.meshF = SH.common + `
-in vec3 vW,vN,vL,vLN; in vec4 vC; out vec4 o; uniform float uNoSh; uniform vec3 uTree;
+in vec3 vW,vN,vL,vLN; in vec4 vC; out vec4 o; uniform float uNoSh, uBri; uniform vec3 uTree, uLam, uCabo;
 void main(){
   vec3 n=normalize(vN), a=vC.rgb; float m=vC.a;
   if(m>.5&&m<1.5){ // tábuas
@@ -158,6 +165,7 @@ void main(){
   float rim=pow(1.-max(dot(n,V),0.),3.)*max(dot(-V,uSun),0.);
   vec3 c=a*(uSunC*nl*sh+uAmb*(.75+.25*n.y))+uSunC*rim*.18*sh*a; if(uNoSh>.5&&m>3.5) c=mix(c,vec3(dot(c,vec3(.33))),.55)*(.55+.45*smoothstep(-1.1,0.,vL.x));
   if(m>3.5&&m<4.5){ vec3 hv=normalize(V+uSun); c+=uSunC*pow(max(dot(n,hv),0.),28.)*.7; }
+  if(uNoSh>.5) c=m>3.5?c*uLam+uLam*uBri:c*uCabo;
   if(m>4.5) c=a;
   o=vec4(uNoSh>.5?c:fogged(c,vW),1.);
 }`;
@@ -185,14 +193,16 @@ void main(){ vec3 n=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(n,uEye-vW)<0.) n
 SH.partV = SH.common + `
 layout(location=0) in vec2 aP; layout(location=3) in vec4 iA; layout(location=4) in vec4 iB; layout(location=5) in float iK;
 uniform vec3 uR,uU; out vec2 vP; out vec4 vC; out float vK;
-void main(){ vec3 w=iA.xyz+(uR*aP.x+uU*aP.y)*iA.w; vP=aP; vC=iB; vK=iK; gl_Position=uVP*vec4(w,1.); }`;
+void main(){ vec2 e=vec2(1.); if(iK>5.5) e.x=.25+.75*abs(sin(uT*13.+iA.w*900.)); else if(iK>3.5&&iK<4.5) e=vec2(.035,1.);
+  vec3 w=iA.xyz+(uR*aP.x*e.x+uU*aP.y*e.y)*iA.w; vP=aP; vC=iB; vK=iK>5.5?3.:iK>4.5?0.:iK>2.5?2.:iK; gl_Position=uVP*vec4(w,1.); }`;
 SH.partF = `#version 300 es
 precision highp float; in vec2 vP; in vec4 vC; in float vK; out vec4 o;
 void main(){
   float r=length(vP); if(r>1.) discard; float a;
   if(vK<.5) a=exp(-r*r*5.)*.55+smoothstep(.30,.0,r)*1.5; // alma, vaga-lume
   else if(vK<1.5) a=pow(1.-r,1.4)*(.75+.25*sin(vP.x*5.+vP.y*4.)); // esporo
-  else a=smoothstep(1.,.6,abs(vP.x)*2.2+abs(vP.y)); // palha
+  else if(vK<2.5) a=smoothstep(1.,.6,abs(vP.x)*2.2+abs(vP.y)); // palha
+  else { vec2 q=vec2(abs(vP.x),vP.y); a=max(smoothstep(1.,.8,length((q-vec2(.47,.30))/vec2(.46,.50))),smoothstep(1.,.8,length((q-vec2(.36,-.42))/vec2(.34,.38)))); } // borboleta
   a*=1.-smoothstep(.85,1.,r);
   o=vec4(vC.rgb*a,vC.a*a);
 }`;

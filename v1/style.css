@@ -88,3 +88,5 @@ kbd{font:inherit;font-size:14px;opacity:.75;margin-left:4px}
 .cartao{padding:22px 20px}}
 @media(max-height:520px){#galhos{min-height:380px}#capa{padding-top:5vh}}
 @media(prefers-reduced-motion:reduce){#capa{transition:none}}
+.toque{display:none}
+@media(pointer:coarse){.toque{display:block}.mouse{display:none}}
