@@ -33,7 +33,7 @@ vec3 fogged(vec3 c, vec3 w){
 SH.wheatV = SH.common + `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aM;
 layout(location=3) in vec4 iA; layout(location=4) in vec2 iS;
-uniform vec4 uAim, uCanto; uniform float uGold, uGrow, uFar, uFlor, uRaj; uniform vec3 uW1,uW2,uW3,uStem,uGr;
+uniform vec4 uAim, uCanto; uniform float uGold, uGrow, uFar, uFlor, uRaj; uniform vec3 uW1,uW2,uW3,uStem,uGr,uSoil;
 out vec3 vC; out vec3 vN; out vec3 vW; out vec3 vK;
 void main(){
   float rnd=iA.z, h=iA.w, dead=iS.y, age=dead>.5?max(0.,uT-iS.x):0.;
@@ -42,6 +42,7 @@ void main(){
   if(uFar>.5&&!alive&&age>1.3){gl_Position=vec4(2.,2.,2.,0.);return;}
   vec3 p=aP, n=aN; float part=aM.x; if(grass){ if(part<.5||part>1.5||uFar>.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.xz*=1.35; p.y*=.85; }
   if(flor&&part>1.5){p.y=.74+(p.y-.74)*.28;p.xz*=1.9;}
+  float toco=alive||flor?0.:smoothstep(.8,1.2,age)*smoothstep(7.,24.,distance(iA.xy,uEye.xz)); if(toco>0.){ p.xz*=1.+1.6*toco; p.y*=1.-.75*toco; } // de longe o toco engrossa, abaixa e some na terra, para não cintilar
   float yaw=rnd*233.; float c=cos(yaw), s=sin(yaw);
   p.xz=mat2(c,s,-s,c)*p.xz; n.xz=mat2(c,s,-s,c)*n.xz;
   float dR=distance(iA.xy,uEye.xz);
@@ -76,7 +77,7 @@ void main(){
     float al=dot(r.xz,rd), pe=dot(r.xz,vec2(-rd.y,rd.x));
     r=vec3(rd.x*(al*cf+r.y*sf)+-rd.y*pe, r.y*cf-al*sf, rd.y*(al*cf+r.y*sf)+rd.x*pe);
     o=pv+r*sh+vec3(rd.x,.55,rd.y)*sin(min(age*3.2,3.14))*.12*sh;
-    glow=smoothstep(.25,.75,age);
+    glow=smoothstep(.25,.75,age)*(1.-smoothstep(.95,1.4,age)); // apaga junto com a espiga, senão a ponta do toco cintila
   }
   vec3 w=vec3(iA.x,hgt(iA.xy)-.02,iA.y)+o;
   float v=aM.y, hy=clamp(o.y/max(h,.01),0.,1.1);
@@ -109,6 +110,7 @@ void main(){
     else if(rnd<uGold) em+=vec3(1.9,1.25,.35)*(.55+.35*sin(uT*2.4+rnd*9000.))*(.4+v);
   }
   if(!alive&&dead<1.5) em+=vec3(.20,.70,.60)*glow*.8*(.35+.65*v);
+  col=mix(col,uSoil*(.55+.35*fract(rnd*17.3))*(uSunC*sh*.55+uAmb),toco*.92);
   if(rot>0.) em+=vec3(.20,.045,.16)*rot*(1.-rot)*1.3;
   vC=col+em; vN=n; vW=w; vK=vec3(part,v,0.);
   gl_Position=uVP*vec4(w,1.);
@@ -162,11 +164,14 @@ void main(){
     a*=.93+.10*sin(vL.y*19.+id*4.);
   } else if(m>1.5&&m<2.5){ // telhas
     float r=vL.y*2.6, id=floor(r); a*=.80+.26*fract(r); float u=fract((vL.z+vL.x)*1.6+id*.5); a*=mix(.72,1.,smoothstep(0.,.08,u));
-  } else if(m>2.5&&m<3.5) a*=uTree*(.62+.42*n.y);
+  } else if(m>2.5&&m<3.5) { // copa: folhas em manchas e um mínimo de luz por baixo
+    vec3 q=floor(vL*6.5+.9*sin(vL.zxy*3.1)); float fo=fract(sin(dot(q,vec3(12.9,78.2,37.7)))*43758.5);
+    a*=uTree*(.80+.26*n.y)*(.89+.22*fo); }
   float sh=uNoSh>.5?1.:shadowAt(vW+n*.12)*cloudSh(vW.xz);
   float nl=max(dot(n,uSun)*.85+.15,0.); vec3 V=normalize(uEye-vW);
   float rim=pow(1.-max(dot(n,V),0.),3.)*max(dot(-V,uSun),0.);
   vec3 c=a*(uSunC*nl*sh+uAmb*(.75+.25*n.y))+uSunC*rim*.18*sh*a; if(uNoSh>.5&&m>3.5) c=mix(c,vec3(dot(c,vec3(.33))),.55)*(.55+.45*smoothstep(-1.1,0.,vL.x));
+  if(m>2.5&&m<3.5) c+=a*(uSunC*pow(max(dot(-V,uSun),0.),2.)*.30+uAmb*.45); // luz atravessando as folhas
   if(m>3.5&&m<4.5){ vec3 hv=normalize(V+uSun); c+=uSunC*pow(max(dot(n,hv),0.),28.)*.7; }
   if(uNoSh>.5) c=m>3.5?c*uLam+uLam*uBri:c*uCabo;
   if(m>4.5) c=a;

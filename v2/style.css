@@ -43,7 +43,7 @@ kbd{font:inherit;font-size:14px;opacity:.75;margin-left:4px}
 .cartao label{color:var(--suave)}
 .teclas{color:var(--suave);margin-top:6px}
 .linha{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#fim .cartao{text-align:center;padding:38px 34px;gap:16px}
+#fim .cartao{text-align:center;padding:28px 30px;gap:11px}
 #fim-p{white-space:pre-line;font-size:18px}
 
 #arvore{display:grid;grid-template-rows:auto minmax(0,1fr) auto;place-items:stretch;padding:0;background:#241512f0;overflow:hidden}
@@ -123,7 +123,7 @@ kbd{font:inherit;font-size:14px;opacity:.75;margin-left:4px}
 .carta button{justify-self:start}
 #papel{background:#1d100e99}
 #conta{list-style:none;margin:0;padding:0;text-align:left}
-#conta li{display:flex;justify-content:space-between;gap:16px;padding:7px 0}
+#conta li{display:flex;justify-content:space-between;gap:16px;padding:5px 0}
 #conta li b{color:var(--alma);font-size:20px}
 #conta li:last-child{background:var(--terra2);border-radius:6px;padding:9px 12px;margin-inline:-12px;margin-top:4px}
 #banco{position:fixed;inset:0;cursor:default}
@@ -157,3 +157,17 @@ kbd{font:inherit;font-size:14px;opacity:.75;margin-left:4px}
 @media(max-width:700px){#foto{gap:8px;padding:8px}#foto label{display:none}#foto button{padding:8px 12px}}
 #achados small{display:block;margin-top:10px;font-size:15px;color:#6b4c38}
 @media(max-width:700px) and (orientation:portrait){#titulo{top:max(30vh,240px)}}
+
+/* caminhos para o próximo campo */
+.tela{place-items:safe center center}
+#rotas-t{font-size:23px;margin-top:6px}
+#rotas{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#rotas button{display:grid;align-content:start;gap:4px;padding:16px 14px;border-radius:10px;background:var(--ouro);color:#2b1608;text-align:left;line-height:1.3}
+#rotas button:hover{background:#ffca5a}
+#rotas strong{font:700 22px/1.1 Almendra,Georgia,serif}
+#rotas small{font-size:15px;font-weight:700;margin-top:4px}
+@media(max-width:420px){#rotas{grid-template-columns:1fr}}
+/* cada verso quebra sozinho, sem palavra solta no fim */
+.carta p span,#lista p span,#achados p span{display:block;text-wrap:balance}
+.carta{width:min(560px,100%)}
+.carta p{font-size:clamp(19px,5vw,23px)}

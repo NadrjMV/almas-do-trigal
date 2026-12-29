@@ -52,13 +52,13 @@
     <label for="v-giro">Velocidade do olhar</label><input id="v-giro" type="range" min=".4" max="1.8" step=".1">
     <label for="v-qual">Gráficos</label><select id="v-qual"><option value="auto">Automático</option><option value="2">Bonito</option><option value="1">Equilibrado</option><option value="0">Leve</option></select>
     <p class="teclas toque">Segure o dedo no campo para ceifar e arraste para olhar. Ande com o círculo à esquerda.</p>
-    <p class="teclas mouse">Segure o botão do mouse para ceifar. Ande com W A S D. Leve o cursor até a lateral (ou use Q e E) para virar. F senta no banco, M esconde o mapa, P abre o modo foto.</p>
+    <p class="teclas mouse">Segure o botão do mouse para ceifar. Ande com W A S D e olhe em volta com o mouse. Esc solta o mouse e abre este menu. Tab abre as melhorias, F senta no banco, M esconde o mapa, P abre o modo foto.</p>
     <div class="linha"><button id="b-foto" type="button">Modo foto</button><button id="b-tela" type="button">Tela cheia</button><button id="b-zerar" type="button">Recomeçar do zero</button><button id="f-ajustes" type="button" class="forte">Continuar</button></div>
   </div>
 </section>
 
 <section id="fim" class="tela" role="dialog" aria-label="Campo ceifado" hidden>
-  <div class="cartao"><h2 id="fim-t"></h2><p id="fim-p"></p><ul id="conta"></ul><button id="b-raizes" type="button">Plantar raízes</button><button id="b-semear" type="button" class="forte"></button></div>
+  <div class="cartao"><h2 id="fim-t"></h2><p id="fim-p"></p><ul id="conta"></ul><button id="b-raizes" type="button">Plantar raízes</button><h3 id="rotas-t"></h3><div id="rotas"></div></div>
 </section>
 
 <section id="papel" class="tela" role="dialog" aria-label="Papel encontrado" hidden><div class="carta"><h2 id="papel-t"></h2><p id="papel-b"></p><small id="papel-n"></small><button id="f-papel" type="button">Guardar</button></div></section>
