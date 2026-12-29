@@ -1,12 +1,27 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="bf5cd74007" data-quando="29/12 às 12:21">
+<html lang="pt-BR" data-versao="f01ffff363" data-quando="29/12 às 16:06">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Almas do Trigal II</title>
-<meta name="claude:search" content="Jogo 3D calmo em primeira pessoa: um ceifador caminha por um trigal dourado, ceifa espigas e recolhe almas para uma árvore de melhorias. Pôr do sol, celeiro e moinho, trilha sonora de valsa gerada na hora. Cinco capítulos com campos de formas diferentes, ratos, papéis escondidos, mapa, um banco para descansar e melhorias permanentes. Jogo incremental relaxante, em português.">
+<meta name="description" content="Você é a Morte, mas só quer ceifar trigo em paz. Um jogo calmo, grátis, no navegador e no celular.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Almas do Trigal II">
+<meta property="og:title" content="Almas do Trigal II">
+<meta property="og:description" content="Você é a Morte, mas só quer ceifar trigo em paz. Um jogo calmo, grátis, no navegador e no celular.">
+<meta property="og:url" content="https://nadrjmv.github.io/almas-do-trigal/v2/">
+<meta property="og:image" content="https://nadrjmv.github.io/almas-do-trigal/img/previa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Um trigal dourado visto por quem segura a foice">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2b1a17">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone.png">
+<meta name="claude:search" content="Jogo 3D calmo em primeira pessoa: um ceifador caminha por um trigal dourado, ceifa espigas e recolhe almas para uma árvore de melhorias. Pôr do sol, celeiro e moinho, trilha sonora de valsa gerada na hora. Cinco capítulos com campos de formas diferentes, ratos, papéis escondidos, mapa, um banco para descansar e melhorias permanentes. Jogo incremental relaxante, em português e inglês.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Almendra:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=bf5cd74007">
+<link rel="stylesheet" href="style.css?v=f01ffff363">
 </head>
 <body>
 <canvas id="cena" aria-label="Campo de trigo"></canvas>
@@ -52,16 +67,18 @@
     <label for="v-efeitos">Efeitos e vento</label><input id="v-efeitos" type="range" min="0" max="1" step=".05">
     <label for="v-giro">Velocidade do olhar</label><input id="v-giro" type="range" min=".4" max="1.8" step=".1">
     <label for="v-qual">Gráficos</label><select id="v-qual"><option value="auto">Automático</option><option value="3">Ultra (placa de vídeo forte)</option><option value="2">Alto</option><option value="1">Médio</option><option value="0">Baixo</option></select><p id="m-qual" role="status" hidden></p>
+    <label for="v-idioma" data-pronto>Idioma / Language</label><select id="v-idioma" data-pronto><option value="pt" data-pronto>Português</option><option value="en" data-pronto>English</option></select>
     <label class="marca"><input id="v-fps" type="checkbox"> Mostrar quadros por segundo</label>
     <p class="teclas toque">Segure o dedo no campo para ceifar e arraste para olhar. Ande com o círculo à esquerda.</p>
     <p class="teclas mouse">Segure o botão do mouse para ceifar. Ande com W A S D e olhe em volta com o mouse. Esc solta o mouse e abre este menu. Tab abre as melhorias, F senta no banco, M esconde o mapa, P abre o modo foto.</p>
     <div class="linha"><button id="b-foto" type="button">Modo foto</button><button id="b-tela" type="button">Tela cheia</button><button id="b-zerar" type="button">Recomeçar do zero</button><button id="f-ajustes" type="button" class="forte">Continuar</button></div>
+    <a id="a-opiniao" class="botao" target="_blank" rel="noopener noreferrer" hidden>O que achou do jogo?</a>
     <div id="versao" hidden><p id="m-versao" role="status"></p><button id="b-atualizar" type="button">Procurar atualização</button></div>
   </div>
 </section>
 
 <section id="fim" class="tela" role="dialog" aria-label="Campo ceifado" hidden>
-  <div class="cartao"><h2 id="fim-t"></h2><p id="fim-p"></p><ul id="conta"></ul><button id="b-raizes" type="button">Plantar raízes</button><h3 id="rotas-t"></h3><div id="rotas"></div></div>
+  <div class="cartao"><h2 id="fim-t"></h2><p id="fim-p"></p><ul id="conta"></ul><button id="b-raizes" type="button">Plantar raízes</button><h3 id="rotas-t"></h3><div id="rotas"></div><a id="a-opiniao2" class="botao" target="_blank" rel="noopener noreferrer" hidden>O que achou do jogo?</a></div>
 </section>
 
 <section id="papel" class="tela" role="dialog" aria-label="Papel encontrado" hidden><div class="carta"><h2 id="papel-t"></h2><p id="papel-b"></p><small id="papel-n"></small><button id="f-papel" type="button">Guardar</button></div></section>
@@ -73,14 +90,16 @@
   <h1>Almas do Trigal II</h1>
   <p id="capa-p">Cinco campos, sete papéis e um banco para descansar.</p>
   <button id="b-jogar" type="button" disabled><span>Semeando o campo</span><i></i></button>
+  <button id="b-idioma" type="button" data-pronto>English</button>
   <button id="b-nova" type="button" hidden>Atualizar o jogo</button>
   <p id="capa-nova" role="status" hidden></p>
   <p id="capa-erro" role="alert" hidden></p>
 </section>
 
-<script src="js/shaders.js?v=bf5cd74007"></script>
-<script src="js/audio.js?v=bf5cd74007"></script>
-<script src="js/render.js?v=bf5cd74007"></script>
-<script src="js/game.js?v=bf5cd74007"></script>
+<script src="js/idioma.js?v=f01ffff363"></script>
+<script src="js/shaders.js?v=f01ffff363"></script>
+<script src="js/audio.js?v=f01ffff363"></script>
+<script src="js/render.js?v=f01ffff363"></script>
+<script src="js/game.js?v=f01ffff363"></script>
 </body>
 </html>

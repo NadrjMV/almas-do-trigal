@@ -1,8 +1,9 @@
 'use strict';
 const $ = i => document.getElementById(i), SAVE = 'almas-do-trigal-2';
+const OPINIAO = ''; // endereço do "O que achou do jogo?" (formulário, Discord...). Vazio: o botão não aparece
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const fmt = n => { n = Math.floor(n); return n < 1e5 ? n.toLocaleString('pt-BR') : n < 1e6 ? (n / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : n < 1e9 ? (n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : (n / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' bi'; };
-const dec = (n, d = 1) => n.toLocaleString('pt-BR', { maximumFractionDigits: d }), pct = n => dec(n * 100) + '%';
+const fmt = n => { n = Math.floor(n); return n < 1e5 ? n.toLocaleString(LOCAL) : n < 1e6 ? TX('{0} mil', (n / 1e3).toLocaleString(LOCAL, { maximumFractionDigits: 1 })) : n < 1e9 ? TX('{0} mi', (n / 1e6).toLocaleString(LOCAL, { maximumFractionDigits: 2 })) : TX('{0} bi', (n / 1e9).toLocaleString(LOCAL, { maximumFractionDigits: 2 })); };
+const dec = (n, d = 1) => n.toLocaleString(LOCAL, { maximumFractionDigits: d }), pct = n => dec(n * 100) + '%';
 
 // ---------- melhorias ----------
 const IC = {
@@ -15,27 +16,28 @@ const IC = {
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k].replace(/\.500/g, '.5')}"/></svg>`;
 const NOS = [
-  { id: 'feixe', pai: '', x: 435, y: 445, ic: 'feixe', n: 'Braçada', d: 'Mais espigas a cada golpe da foice.', c: 12, g: 2.35, max: 10, f: l => [3, 5, 8, 12, 18, 27, 40, 58, 82, 115, 160][l], t: v => v + ' espigas' },
-  { id: 'ritmo', pai: '', x: 560, y: 445, ic: 'ritmo', n: 'Mão leve', d: 'A foice volta mais depressa.', c: 18, g: 2.05, max: 10, f: l => .62 * .86 ** l, t: v => dec(v, 2) + ' s por golpe' },
-  { id: 'raio', pai: 'feixe', x: 385, y: 320, ic: 'raio', n: 'Alcance', d: 'O círculo da foice cresce.', c: 30, g: 2.1, max: 10, f: l => .7 + .21 * l, t: v => dec(v, 2) + ' m de raio' },
-  { id: 'alma', pai: 'feixe', x: 495, y: 320, ic: 'alma', n: 'Almas densas', d: 'Cada espiga guarda mais almas.', c: 120, g: 2.9, max: 8, f: l => 1 + l, t: v => v + (v > 1 ? ' almas' : ' alma') + ' por espiga' },
-  { id: 'viva', pai: 'ritmo', x: 600, y: 320, ic: 'viva', n: 'Foice viva', d: 'Ela ceifa sozinha onde você olhar.', c: 450, g: 1, max: 1, f: l => l, t: v => v ? 'Sem segurar o botão' : 'Só enquanto segura' },
-{ id: 'passo', pai: '', x: 400, y: 552, ic: 'passo', n: 'Passo manso', d: 'Caminhe mais rápido entre as fileiras.', c: 40, g: 2.4, max: 5, f: l => 3.2 + .85 * l, t: v => dec(v, 2) + ' m por segundo' },
-  { id: 'ouro', cap: 1, pai: 'alma', x: 495, y: 200, ic: 'ouro', n: 'Espigas douradas', d: 'Algumas espigas brilham e valem 15 vezes mais.', c: 380, g: 2.6, max: 6, f: l => .003 * l, t: v => v ? pct(v) + ' das espigas' : 'Nenhuma' },
-  { id: 'hora', pai: 'ouro', x: 495, y: 85, ic: 'sol', n: 'Hora dourada', d: 'Poder: por alguns segundos, tudo vale o triplo.', c: 2600, g: 2.3, max: 5, f: l => l ? 10 + 3 * l : 0, t: v => v ? v + ' s de duração' : 'Fechado' },
-  { id: 'esporo', pai: '', x: 310, y: 520, ic: 'cogu', n: 'Esporos', d: 'Reação em cadeia: a espiga que você corta pode infectar as vizinhas.', c: 150, g: 1, max: 1, f: l => l, t: v => v ? 'Ativo' : 'Fechado' },
-  { id: 'chance', pai: 'esporo', x: 185, y: 470, ic: 'dado', n: 'Virulência', d: 'Chance de uma espiga ceifada soltar esporos.', c: 110, g: 1.9, max: 10, f: l => .04 + .026 * l, t: v => pct(v) + ' de chance' },
-  { id: 'nuvem', pai: 'esporo', x: 275, y: 390, ic: 'larg', n: 'Nuvem', d: 'O veneno alcança mais longe.', c: 140, g: 1.95, max: 10, f: l => .8 + .22 * l, t: v => dec(v, 2) + ' m de raio' },
-  { id: 'cadeia', pai: 'nuvem', x: 175, y: 310, ic: 'cadeia', n: 'Contágio', d: 'Uma nuvem pode dar origem a outra, e a outra.', c: 700, g: 2.5, max: 6, f: l => .13 * l, t: v => pct(v) + ' de seguir adiante' },
-  { id: 'rato', cap: 1, pai: '', x: 715, y: 530, ic: 'rato', n: 'Ratos', d: 'Correm nos seus calcanhares e roem o que estiver em volta. Só trabalham enquanto você anda.', c: 160, g: 1, max: 1, f: l => l, t: v => v ? 'Seguindo você' : 'Fechado' },
-  { id: 'ninho', pai: 'rato', x: 812, y: 452, ic: 'ninho', n: 'Ninhada', d: 'Mais ratos na sua sombra.', c: 130, g: 1.8, max: 8, f: l => 3 + 3 * l, t: v => v + ' ratos' },
-  { id: 'dente', pai: 'rato', x: 872, y: 546, ic: 'dente', n: 'Dentes', d: 'Cada mordida leva um tufo maior.', c: 170, g: 1.9, max: 7, f: l => .42 + .13 * l, t: v => dec(v, 2) + ' m por mordida' },
-  { id: 'corvo', cap: 2, pai: '', x: 745, y: 405, ic: 'corvo', n: 'Corvos', d: 'Caçam longe de você: vão atrás das sobras que ficaram isoladas pelo campo.', c: 420, g: 1, max: 1, f: l => l, t: v => v ? 'Caçando sobras' : 'Fechado' },
-  { id: 'bando', pai: 'corvo', x: 835, y: 310, ic: 'bando', n: 'Bando', d: 'Mais corvos no céu.', c: 380, g: 1.8, max: 8, f: l => 3 + 3 * l, t: v => v + ' corvos' },
-  { id: 'bico', pai: 'corvo', x: 905, y: 372, ic: 'bico', n: 'Bico largo', d: 'Cada mergulho leva mais trigo.', c: 420, g: 1.9, max: 8, f: l => .6 + .2 * l, t: v => dec(v, 2) + ' m por mergulho' },
-  { id: 'vento', cap: 3, pai: 'viva', x: 640, y: 195, ic: 'vento', n: 'Vendaval', d: 'Poder: abre um corredor longo na direção em que você olha.', c: 1400, g: 1, max: 1, f: l => l, t: v => v ? 'Ativo' : 'Fechado' },
-  { id: 'folego', pai: 'vento', x: 720, y: 85, ic: 'folego', n: 'Fôlego', d: 'O vendaval vai mais longe e volta antes.', c: 1100, g: 2.2, max: 6, f: l => l, t: v => `${16 + v * 4} m, a cada ${45 - v * 5} s` }
+  { id: 'feixe', pai: '', x: 435, y: 445, ic: 'feixe', n: 'Braçada', d: 'Mais espigas a cada golpe da foice.', c: 12, g: 2.35, max: 10, f: l => [3, 5, 8, 12, 18, 27, 40, 58, 82, 115, 160][l], t: v => TX('{0} espigas', v) },
+  { id: 'ritmo', pai: '', x: 560, y: 445, ic: 'ritmo', n: 'Mão leve', d: 'A foice volta mais depressa.', c: 18, g: 2.05, max: 10, f: l => .62 * .86 ** l, t: v => TX('{0} s por golpe', dec(v, 2)) },
+  { id: 'raio', pai: 'feixe', x: 385, y: 320, ic: 'raio', n: 'Alcance', d: 'O círculo da foice cresce.', c: 30, g: 2.1, max: 10, f: l => .7 + .21 * l, t: v => TX('{0} m de raio', dec(v, 2)) },
+  { id: 'alma', pai: 'feixe', x: 495, y: 320, ic: 'alma', n: 'Almas densas', d: 'Cada espiga guarda mais almas.', c: 120, g: 2.9, max: 8, f: l => 1 + l, t: v => TX(v > 1 ? '{0} almas por espiga' : '{0} alma por espiga', v) },
+  { id: 'viva', pai: 'ritmo', x: 600, y: 320, ic: 'viva', n: 'Foice viva', d: 'Ela ceifa sozinha onde você olhar.', c: 450, g: 1, max: 1, f: l => l, t: v => TX(v ? 'Sem segurar o botão' : 'Só enquanto segura') },
+{ id: 'passo', pai: '', x: 400, y: 552, ic: 'passo', n: 'Passo manso', d: 'Caminhe mais rápido entre as fileiras.', c: 40, g: 2.4, max: 5, f: l => 3.2 + .85 * l, t: v => TX('{0} m por segundo', dec(v, 2)) },
+  { id: 'ouro', cap: 1, pai: 'alma', x: 495, y: 200, ic: 'ouro', n: 'Espigas douradas', d: 'Algumas espigas brilham e valem 15 vezes mais.', c: 380, g: 2.6, max: 6, f: l => .003 * l, t: v => v ? TX('{0} das espigas', pct(v)) : TX('Nenhuma') },
+  { id: 'hora', pai: 'ouro', x: 495, y: 85, ic: 'sol', n: 'Hora dourada', d: 'Poder: por alguns segundos, tudo vale o triplo.', c: 2600, g: 2.3, max: 5, f: l => l ? 10 + 3 * l : 0, t: v => v ? TX('{0} s de duração', v) : TX('Fechado') },
+  { id: 'esporo', pai: '', x: 310, y: 520, ic: 'cogu', n: 'Esporos', d: 'Reação em cadeia: a espiga que você corta pode infectar as vizinhas.', c: 150, g: 1, max: 1, f: l => l, t: v => TX(v ? 'Ativo' : 'Fechado') },
+  { id: 'chance', pai: 'esporo', x: 185, y: 470, ic: 'dado', n: 'Virulência', d: 'Chance de uma espiga ceifada soltar esporos.', c: 110, g: 1.9, max: 10, f: l => .04 + .026 * l, t: v => TX('{0} de chance', pct(v)) },
+  { id: 'nuvem', pai: 'esporo', x: 275, y: 390, ic: 'larg', n: 'Nuvem', d: 'O veneno alcança mais longe.', c: 140, g: 1.95, max: 10, f: l => .8 + .22 * l, t: v => TX('{0} m de raio', dec(v, 2)) },
+  { id: 'cadeia', pai: 'nuvem', x: 175, y: 310, ic: 'cadeia', n: 'Contágio', d: 'Uma nuvem pode dar origem a outra, e a outra.', c: 700, g: 2.5, max: 6, f: l => .13 * l, t: v => TX('{0} de seguir adiante', pct(v)) },
+  { id: 'rato', cap: 1, pai: '', x: 715, y: 530, ic: 'rato', n: 'Ratos', d: 'Correm nos seus calcanhares e roem o que estiver em volta. Só trabalham enquanto você anda.', c: 160, g: 1, max: 1, f: l => l, t: v => TX(v ? 'Seguindo você' : 'Fechado') },
+  { id: 'ninho', pai: 'rato', x: 812, y: 452, ic: 'ninho', n: 'Ninhada', d: 'Mais ratos na sua sombra.', c: 130, g: 1.8, max: 8, f: l => 3 + 3 * l, t: v => TX('{0} ratos', v) },
+  { id: 'dente', pai: 'rato', x: 872, y: 546, ic: 'dente', n: 'Dentes', d: 'Cada mordida leva um tufo maior.', c: 170, g: 1.9, max: 7, f: l => .42 + .13 * l, t: v => TX('{0} m por mordida', dec(v, 2)) },
+  { id: 'corvo', cap: 2, pai: '', x: 745, y: 405, ic: 'corvo', n: 'Corvos', d: 'Caçam longe de você: vão atrás das sobras que ficaram isoladas pelo campo.', c: 420, g: 1, max: 1, f: l => l, t: v => TX(v ? 'Caçando sobras' : 'Fechado') },
+  { id: 'bando', pai: 'corvo', x: 835, y: 310, ic: 'bando', n: 'Bando', d: 'Mais corvos no céu.', c: 380, g: 1.8, max: 8, f: l => 3 + 3 * l, t: v => TX('{0} corvos', v) },
+  { id: 'bico', pai: 'corvo', x: 905, y: 372, ic: 'bico', n: 'Bico largo', d: 'Cada mergulho leva mais trigo.', c: 420, g: 1.9, max: 8, f: l => .6 + .2 * l, t: v => TX('{0} m por mergulho', dec(v, 2)) },
+  { id: 'vento', cap: 3, pai: 'viva', x: 640, y: 195, ic: 'vento', n: 'Vendaval', d: 'Poder: abre um corredor longo na direção em que você olha.', c: 1400, g: 1, max: 1, f: l => l, t: v => TX(v ? 'Ativo' : 'Fechado') },
+  { id: 'folego', pai: 'vento', x: 720, y: 85, ic: 'folego', n: 'Fôlego', d: 'O vendaval vai mais longe e volta antes.', c: 1100, g: 2.2, max: 6, f: l => l, t: v => TX('{0} m, a cada {1} s', 16 + v * 4, 45 - v * 5) }
 ];
+NOS.forEach(verte);
 const NO = Object.fromEntries(NOS.map(n => [n.id, n]));
 
 // ---------- estado ----------
@@ -100,15 +102,16 @@ const PAPEIS = [
   { c: 4, x: 2, z: -48, t: 'O último, sem assinatura', b: 'Se você chegou até aqui com a foice na mão,\nentão eu finalmente aprendi.\nPode soltar.' }
 ];
 const RAIZES = [
-  { id: 'bolsa', n: 'Bolso cheio', ic: 'alma', d: 'Comece cada campo já com almas.', c: 2, i: 2, max: 6, t: l => l ? `${fmt(60 * 3.2 ** (l - 1))} almas no começo` : 'Começa sem almas' },
-  { id: 'dobro', n: 'Colheita rica', ic: 'ouro', d: 'Toda alma vale mais, para sempre.', c: 3, i: 2, max: 8, t: l => l ? `+${l * 50}% por espiga` : 'Nada ainda' },
-  { id: 'toque', n: 'Mão antiga', ic: 'feixe', d: 'Mais espigas por golpe desde o primeiro.', c: 2, i: 2, max: 6, t: l => l ? `+${l * 2} por golpe` : 'Nada ainda' },
-  { id: 'pressa', n: 'Pés que lembram', ic: 'passo', d: 'Caminhe mais rápido em qualquer campo.', c: 2, i: 1, max: 5, t: l => l ? `+${l * 14}% de velocidade` : 'Nada ainda' },
-  { id: 'barato', n: 'Boa vizinhança', ic: 'semente', d: 'Todas as melhorias custam menos.', c: 3, i: 2, max: 7, t: l => l ? `-${l * 6}% no preço` : 'Nada ainda' },
-  { id: 'brilho', n: 'Olho de ouro', ic: 'sol', d: 'Espigas douradas nascem em todo campo.', c: 4, i: 2, max: 5, t: l => l ? pct(l * .003) + ' das espigas' : 'Nada ainda' },
-  { id: 'mofo', n: 'Esporos de herança', ic: 'cogu', d: 'Comece todo campo com os Esporos abertos.', c: 5, i: 0, max: 1, t: l => l ? 'Já nascem abertos' : 'Precisa comprar a cada campo' },
-  { id: 'viva', n: 'Foice desperta', ic: 'viva', d: 'Comece todo campo com a Foice viva.', c: 6, i: 0, max: 1, t: l => l ? 'Já nasce desperta' : 'Precisa comprar a cada campo' }
+  { id: 'bolsa', n: 'Bolso cheio', ic: 'alma', d: 'Comece cada campo já com almas.', c: 2, i: 2, max: 6, t: l => l ? TX('{0} almas no começo', fmt(60 * 3.2 ** (l - 1))) : TX('Começa sem almas') },
+  { id: 'dobro', n: 'Colheita rica', ic: 'ouro', d: 'Toda alma vale mais, para sempre.', c: 3, i: 2, max: 8, t: l => l ? TX('+{0}% por espiga', l * 50) : TX('Nada ainda') },
+  { id: 'toque', n: 'Mão antiga', ic: 'feixe', d: 'Mais espigas por golpe desde o primeiro.', c: 2, i: 2, max: 6, t: l => l ? TX('+{0} por golpe', l * 2) : TX('Nada ainda') },
+  { id: 'pressa', n: 'Pés que lembram', ic: 'passo', d: 'Caminhe mais rápido em qualquer campo.', c: 2, i: 1, max: 5, t: l => l ? TX('+{0}% de velocidade', l * 14) : TX('Nada ainda') },
+  { id: 'barato', n: 'Boa vizinhança', ic: 'semente', d: 'Todas as melhorias custam menos.', c: 3, i: 2, max: 7, t: l => l ? TX('-{0}% no preço', l * 6) : TX('Nada ainda') },
+  { id: 'brilho', n: 'Olho de ouro', ic: 'sol', d: 'Espigas douradas nascem em todo campo.', c: 4, i: 2, max: 5, t: l => l ? TX('{0} das espigas', pct(l * .003)) : TX('Nada ainda') },
+  { id: 'mofo', n: 'Esporos de herança', ic: 'cogu', d: 'Comece todo campo com os Esporos abertos.', c: 5, i: 0, max: 1, t: l => TX(l ? 'Já nascem abertos' : 'Precisa comprar a cada campo') },
+  { id: 'viva', n: 'Foice desperta', ic: 'viva', d: 'Comece todo campo com a Foice viva.', c: 6, i: 0, max: 1, t: l => TX(l ? 'Já nasce desperta' : 'Precisa comprar a cada campo') }
 ];
+for (const t of [CAPS, ANOS, FOICES, CLIMAS, Object.values(ACHADOS), PAPEIS, RAIZES]) t.forEach(verte);
 const rcost = r => r.c + r.i * Z(r.id), POR = 4; // 1 semente a cada POR melhorias compradas no campo
 const SAFRAS = () => G.ciclo ? 2 : 1, falta = () => (G.campo.safra || 0) + 1 < SAFRAS() && !G.pago, ouro = () => val('ouro') * (G.campo.safra ? 2 : 1) + (G.campo.safra ? .003 : 0);
 const compras = () => NOS.reduce((a, n) => a + L(n.id), 0) - Z('mofo') - Z('viva'), ganho = () => ({ campo: 4 + G.season, melhorias: Math.floor(compras() / POR), rota: G.campo.bonus || 0 });
@@ -163,7 +166,7 @@ function chegada() { // o que não vai para o arquivo salvo recomeça junto com 
 function encontrou() {
   const A = pend(); if (!A) return; A.ok = 1; const k = A.k, D = ACHADOS[k], g = G.achados[k], v = Math.round(planted * .03 * val('alma') * mult()), n = g ? 1 : 3; G.achados[k] = g ? { n: g.n + 1, ano: g.ano } : { n: 1, ano: G.ciclo };
   G.souls += v; G.total += v; G.campo.almas = (G.campo.almas || 0) + v; G.sem += n; if (!g) G.seen.marca = k; for (let i = 0; i < 26; i++) soul(A.x + Math.random() * 3 - 1.5, A.z + Math.random() * 3 - 1.5, i * .05, i % 3 === 0);
-  if (k === 'piano') Snd.piano(); else Snd.bell(); letreiro(D.n, D.b.replace('\n', ' '), `+${fmt(v)} almas e ${n > 1 ? n + ' sementes' : '1 semente'}`); save();
+  if (k === 'piano') Snd.piano(); else Snd.bell(); letreiro(D.n, D.b.replace('\n', ' '), TX('+{0} almas e {1}', fmt(v), n > 1 ? TX('{0} sementes', n) : TX('1 semente'))); save();
 }
 function achadoStep(dt) {
   const A = pend(), d = A ? Math.hypot(A.x - pl.x, A.z - pl.z) : 99, joga = mode === 'jogo' && !foto;
@@ -195,7 +198,7 @@ function sow(saved) {
   R.markAll();
 }
 function rebrota() { // do ano 2 em diante o campo nasce mais uma vez, em volta de você
-  G.campo.safra = (G.campo.safra || 0) + 1; ending = 0; spores.length = waves.length = 0; G.campo.canto = null; sow(null); growAt = now; Snd.season(G.season); letreiro('O trigo rebrotou', 'A luz voltou com ele, e a cor já é outra.', 'Última safra deste campo, com mais espigas douradas'); save();
+  G.campo.safra = (G.campo.safra || 0) + 1; ending = 0; spores.length = waves.length = 0; G.campo.canto = null; sow(null); growAt = now; Snd.season(G.season); letreiro(TX('O trigo rebrotou'), TX('A luz voltou com ele, e a cor já é outra.'), TX('Última safra deste campo, com mais espigas douradas')); save();
 }
 const cellOf = v => (v + HALF) / CELL | 0;
 // visita as espigas vivas num raio
@@ -342,7 +345,7 @@ function luz(ja) {
 const FALAS = [[3, 'O vento passa e não encontra nada para curvar.'], [11, 'Daqui dá para ver o espantalho. Ele ainda acena.'], [19, 'Você acena de volta.'], [27, '']];
 function despedida(dt) { // o fim do primeiro ano: só sentar e olhar
   finalT += dt; const u = finalT, todos = G.papeis.length === PAPEIS.length; aurora = sstep(14, 32, u); if (palT > .1) palT = .1;
-  let t = ''; for (const [a, s] of FALAS) if (u > a && u < a + 6.6) t = s || (todos ? 'Pode soltar.' : 'Ainda há papéis no campo. Ele espera.'); const e = $('fala'); if (t && e.textContent !== t) e.textContent = t; e.classList.toggle('ve', !!t); if (u > 36) encerrar();
+  let t = ''; for (const [a, s] of FALAS) if (u > a && u < a + 6.6) t = TX(s || (todos ? 'Pode soltar.' : 'Ainda há papéis no campo. Ele espera.')); const e = $('fala'); if (t && e.textContent !== t) e.textContent = t; e.classList.toggle('ve', !!t); if (u > 36) encerrar();
 }
 function encerrar() { G.fim = G.ciclo + 1; adeus = 0; $('fala').classList.remove('ve'); finish(); }
 function levantar() { inp.olhar = clamp(pl.pitch, inp.touch ? -.62 : -1.5, inp.touch ? .30 : 1.5); if (!adeus) show('jogo'); else if (finalT > 4) encerrar(); }
@@ -365,7 +368,7 @@ function medir(raw) {
 let quadros = 0, desde = 0;
 function contador(ts) { // quadros do último segundo, debaixo do progresso
   if (mode !== 'jogo' || !G.opt.fps) { desde = 0; return; } if (!desde) { desde = ts; quadros = 0; return; } quadros++; if (ts - desde < 1000) return;
-  $('fps').textContent = `${Math.round(quadros * 1000 / (ts - desde))} fps, nitidez ${Math.round(R.scale * 100)}%`; desde = ts; quadros = 0;
+  $('fps').textContent = TX('{0} fps, nitidez {1}%', Math.round(quadros * 1000 / (ts - desde)), Math.round(R.scale * 100)); desde = ts; quadros = 0;
 }
 function menos() { // um degrau mais leve; falso quando já está no mais leve
   if (R.q > 2 || R.q < 2) { const p = R.q > 2 ? .12 : .14; if (R.scale > .65) { R.scale = Math.max(.64, R.scale - p); return true; } } // o Ultra só abre mão de resolução
@@ -389,10 +392,10 @@ function loop(ts) {
 const sobra = () => mode === 'jogo' && !foto && !alive && ending && !adeus && !!pend() && !falta() && now - ending > 5;
 function hud() {
   const s = fmt(shown); if ($('n-almas').textContent !== s) $('n-almas').textContent = s; if (view === 'melhorias') $('n-almas2').textContent = fmt(G.souls);
-  const p = ((G.campo.safra || 0) + 1 - alive / planted) / SAFRAS(); $('barra').firstElementChild.style.width = p * 100 + '%'; $('campo').textContent = `${(p * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% ceifado, ${G.ciclo ? (G.campo.safra ? 'segunda safra' : 'primeira safra') : cap().t.toLowerCase()}${G.clima ? ', ' + CLIMAS[G.clima].n.toLowerCase() : ''}`; mapa();
+  const p = ((G.campo.safra || 0) + 1 - alive / planted) / SAFRAS(); $('barra').firstElementChild.style.width = p * 100 + '%'; $('campo').textContent = TX('{0}% ceifado, {1}', (p * 100).toLocaleString(LOCAL, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), (G.ciclo ? TX(G.campo.safra ? 'segunda safra' : 'primeira safra') : cap().t.toLowerCase()) + (G.clima ? ', ' + CLIMAS[G.clima].n.toLowerCase() : '')); mapa();
   const bb = $('b-banco'); bb.hidden = near !== 'banco' || mode !== 'jogo'; $('b-terminar').hidden = !sobra() || near === 'banco';
   const n = NOS.filter(can).length, d = $('dispo'); d.hidden = !n; d.textContent = n;
-  let t = ''; if (mode === 'jogo') { if (!inp.touch && !preso() && !foto) t = inp.semTrava > 1 ? 'Segure o botão do mouse para ceifar e arraste para olhar' : 'Clique no campo para olhar em volta com o mouse'; else if (adeus) t = 'Não há mais nada a ceifar. O banco sob a árvore espera por você.'; else if ((G.seen.cut || 0) < 4) t = inp.touch ? 'Segure o dedo na tela para ceifar e arraste para olhar' : 'Segure o botão do mouse sobre o trigo para ceifar'; else if (n && !G.seen.buy) t = inp.touch ? 'Você já tem almas: toque em Melhorias' : 'Você já tem almas: aperte Tab e escolha uma melhoria'; else if ((G.seen.walk || 0) < 1.5) t = inp.touch ? 'Ande com o círculo à esquerda' : 'Ande com W A S D e olhe em volta com o mouse'; else if (sobra()) t = 'O trigo acabou, mas ainda há algo neste campo'; else if (ending) t = 'As últimas espigas se entregam'; else if (near === 'banco' && !G.seen.sat) t = 'Um banco. Dá para sentar e só ouvir.'; else if (L('rato') && (G.seen.rat || 0) < 60) { G.seen.rat = (G.seen.rat || 0) + 1; t = 'Os ratos só roem enquanto você anda'; } else if (bicho && pend() && !G.achados.cervo && Math.hypot(bicho.x - pl.x, bicho.z - pl.z) < 24) t = 'Tem alguém olhando para você. Tente ficar parado.'; else if (pend() && now - growAt > 7 && now - growAt < 15) t = 'Há algo diferente neste campo'; } $('dica').hidden = !t; if ($('dica').textContent !== t) $('dica').textContent = t;
+  let t = ''; if (mode === 'jogo') { if (!inp.touch && !preso() && !foto) t = inp.semTrava > 1 ? 'Segure o botão do mouse para ceifar e arraste para olhar' : 'Clique no campo para olhar em volta com o mouse'; else if (adeus) t = 'Não há mais nada a ceifar. O banco sob a árvore espera por você.'; else if ((G.seen.cut || 0) < 4) t = inp.touch ? 'Segure o dedo na tela para ceifar e arraste para olhar' : 'Segure o botão do mouse sobre o trigo para ceifar'; else if (n && !G.seen.buy) t = inp.touch ? 'Você já tem almas: toque em Melhorias' : 'Você já tem almas: aperte Tab e escolha uma melhoria'; else if ((G.seen.walk || 0) < 1.5) t = inp.touch ? 'Ande com o círculo à esquerda' : 'Ande com W A S D e olhe em volta com o mouse'; else if (sobra()) t = 'O trigo acabou, mas ainda há algo neste campo'; else if (ending) t = 'As últimas espigas se entregam'; else if (near === 'banco' && !G.seen.sat) t = 'Um banco. Dá para sentar e só ouvir.'; else if (L('rato') && (G.seen.rat || 0) < 60) { G.seen.rat = (G.seen.rat || 0) + 1; t = 'Os ratos só roem enquanto você anda'; } else if (bicho && pend() && !G.achados.cervo && Math.hypot(bicho.x - pl.x, bicho.z - pl.z) < 24) t = 'Tem alguém olhando para você. Tente ficar parado.'; else if (pend() && now - growAt > 7 && now - growAt < 15) t = 'Há algo diferente neste campo'; } t = TX(t); $('dica').hidden = !t; if ($('dica').textContent !== t) $('dica').textContent = t;
   for (const [id, cd, tot] of [['vento', coolV, 45 - L('folego') * 5], ['hora', coolH, 90]]) { let b = $('p-' + id); if (!L(id)) { b?.remove(); continue; } if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'p-' + id; b.innerHTML = svg(NO[id].ic) + '<i></i><kbd></kbd>'; b.lastChild.textContent = id === 'vento' ? 1 : 2; b.setAttribute('aria-label', NO[id].n); b.title = NO[id].n; b.addEventListener('click', () => { cast(id); b.blur(); }); $('poderes').append(b); } const k = clamp((cd - now) / tot, 0, 1); b.children[1].style.height = k * 100 + '%'; b.classList.toggle('pronto', !k); }
   if (mode === 'arvore' && view === 'melhorias') tree();
   if (mode === 'banco') $('dica-banco').hidden = standT > 5;
@@ -409,11 +412,11 @@ function buildTree() {
 function pick(n) { sel = n; tree(); }
 function buy(n) { if (!can(n)) return; G.souls -= cost(n); G.lv[n.id] = L(n.id) + 1; shown = G.souls; G.seen.buy = 1; if (n.id === 'esporo' && !G.seen.esp) G.seen.esp = 1; Snd.buy(); hud(); tree(); save(); }
 function tree() {
-  for (const n of NOS) { const l = L(n.id), c = n.el.classList; c.toggle('fechado', !open(n)); c.toggle('tem', l > 0 && l < n.max); c.toggle('cheio', l >= n.max); c.toggle('pode', can(n)); c.toggle('foco', n === sel); n.path.classList.toggle('vivo', l > 0); const t = l >= n.max ? 'completo' : `${l} de ${n.max}`, s = n.el.lastChild; if (s.textContent !== t) s.textContent = t; n.el.setAttribute('aria-label', `${n.n}, ${t}`); }
+  for (const n of NOS) { const l = L(n.id), c = n.el.classList; c.toggle('fechado', !open(n)); c.toggle('tem', l > 0 && l < n.max); c.toggle('cheio', l >= n.max); c.toggle('pode', can(n)); c.toggle('foco', n === sel); n.path.classList.toggle('vivo', l > 0); const t = l >= n.max ? TX('completo') : TX('{0} de {1}', l, n.max), s = n.el.lastChild; if (s.textContent !== t) s.textContent = t; n.el.setAttribute('aria-label', `${n.n}, ${t}`); }
   const n = sel, l = L(n.id), full = l >= n.max, b = $('f-comprar'); $('ficha').querySelector('h3').textContent = n.n; $('f-desc').textContent = n.d; $('f-efeito').textContent = full ? n.t(n.f(l)) : `${n.t(n.f(l))} → ${n.t(n.f(l + 1))}`;
-  b.disabled = !can(n); b.textContent = full ? 'Completo' : PRECISA(n) ? `Chega no capítulo ${n.cap + 1}` : !open(n) ? `Precisa de ${NO[n.pai].n}` : `${fmt(cost(n))} almas`;
+  b.disabled = !can(n); b.textContent = full ? TX('Completo') : PRECISA(n) ? TX('Chega no capítulo {0}', n.cap + 1) : !open(n) ? TX('Precisa de {0}', NO[n.pai].n) : TX('{0} almas', fmt(cost(n)));
 }
-function show(m) { mode = m; for (const i of ['arvore', 'ajustes', 'fim', 'papel', 'banco']) $(i).hidden = i !== m; $('hud').hidden = m !== 'jogo'; $('titulo').hidden = m !== 'jogo'; if (m !== 'jogo') $('titulo').classList.remove('vai'); if (m === 'ajustes' && G.opt.qual === '3' && media) { $('m-qual').textContent = `Ultra a ${Math.round(1 / media)} quadros por segundo, com ${Math.round(R.scale * 100)}% da resolução`; $('m-qual').hidden = false; } inp.hold = false; inp.keys = {}; if (m === 'arvore') { aba(view); const r = $('rolo'); r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2; r.scrollTop = r.scrollHeight; } document.activeElement?.blur?.(); prende(); }
+function show(m) { mode = m; for (const i of ['arvore', 'ajustes', 'fim', 'papel', 'banco']) $(i).hidden = i !== m; $('hud').hidden = m !== 'jogo'; $('titulo').hidden = m !== 'jogo'; if (m !== 'jogo') $('titulo').classList.remove('vai'); if (m === 'ajustes' && G.opt.qual === '3' && media) { $('m-qual').textContent = TX('Ultra a {0} quadros por segundo, com {1}% da resolução', Math.round(1 / media), Math.round(R.scale * 100)); $('m-qual').hidden = false; } inp.hold = false; inp.keys = {}; if (m === 'arvore') { aba(view); const r = $('rolo'); r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2; r.scrollTop = r.scrollHeight; } document.activeElement?.blur?.(); prende(); }
 // no computador o mouse fica preso ao campo e vira a cabeça; nas telas com botões ele se solta
 const preso = () => document.pointerLockElement === $('cena'), livreOlhar = () => (mode === 'jogo' && !foto) || mode === 'banco';
 function prende() {
@@ -428,60 +431,60 @@ function retrato() { // a página do diário guarda como o campo era antes da fo
 function finish() { // campo limpo: mostra a conta das sementes, linha por linha
   if (!G.pago) { const g = ganho(); G.pago = { ...g, compras: compras() }; G.sem += g.campo + g.melhorias + g.rota; G.st.campos++;
     const d = G.campo; G.diario.push({ ano: G.ciclo, cap: G.season, cut: d.cut || 0, almas: d.almas || 0, t: d.t || 0, n: compras(), clima: G.clima, achado: d.achado?.ok ? d.achado.k : '', papeis: PAPEIS.map((p, i) => i).filter(i => PAPEIS[i].c === G.season && G.papeis.includes(i)).length, foto: d.foto || '' }); if (G.diario.length > 30) G.diario.shift(); } save(); view = 'raizes'; show('fim'); const g = G.pago, u = G.season === CAPS.length - 1;
-  $('fim-t').textContent = u ? (G.ciclo ? 'Mais uma volta' : 'O trigal descansa') : `Capítulo ${G.season + 1} colhido`; $('fim-p').textContent = u && !G.ciclo ? ANOS[1].p + ' Se quiser voltar, o ano recomeça e o campo já não será o mesmo.' : `${fmt(planted * ((G.campo.safra || 0) + 1))} espigas em silêncio.`;
+  $('fim-t').textContent = u ? TX(G.ciclo ? 'Mais uma volta' : 'O trigal descansa') : TX('Capítulo {0} colhido', G.season + 1); $('fim-p').textContent = u && !G.ciclo ? TX('{0} Se quiser voltar, o ano recomeça e o campo já não será o mesmo.', ANOS[1].p) : TX('{0} espigas em silêncio.', fmt(planted * ((G.campo.safra || 0) + 1)));
   const li = (a, b) => { const e = document.createElement('li'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; e.append(x, y); return e; };
-  $('conta').replaceChildren(li('Campo terminado', '+' + g.campo), li(`${g.compras} melhorias compradas, 1 a cada ${POR}`, '+' + g.melhorias), ...(g.rota ? [li('Caminho tranquilo', '+' + g.rota)] : []), ...FOICES.filter((f, i) => f.ok() && !(G.seen.foices || [0]).includes(i)).map(f => li('Nova foice, em Memórias', f.n)), li('Sementes para plantar', G.sem)); G.seen.foices = FOICES.map((f, i) => f.ok() ? i : -1); save(); rotas();
+  $('conta').replaceChildren(li(TX('Campo terminado'), '+' + g.campo), li(TX('{0} melhorias compradas, 1 a cada {1}', g.compras, POR), '+' + g.melhorias), ...(g.rota ? [li(TX('Caminho tranquilo'), '+' + g.rota)] : []), ...FOICES.filter((f, i) => f.ok() && !(G.seen.foices || [0]).includes(i)).map(f => li(TX('Nova foice, em Memórias'), f.n)), li(TX('Sementes para plantar'), G.sem)); G.seen.foices = FOICES.map((f, i) => f.ok() ? i : -1); save(); rotas();
 }
 function rotas() { // dois caminhos para o mesmo capítulo: tempos diferentes e, às vezes, um sinal de achado
   if (!G.rota) { G.rota = caminhos((G.season + 1) % CAPS.length); save(); }
-  const n = (G.season + 1) % CAPS.length; $('rotas-t').textContent = `${n ? `Capítulo ${n + 1}` : `Ano ${G.ciclo + 2}`}: ${CAPS[n].t}. Por onde você vai?`;
-  $('rotas').replaceChildren(...G.rota.map(r => { const b = el('button'), C = CLIMAS[r.c]; b.type = 'button'; b.append(el('strong', C ? C.n : 'Céu aberto'), el('span', C ? C.r : 'Um campo como os de antes')); if (r.a) b.append(el('small', ACHADOS[r.a].sinal)); else if (r.s) b.append(el('small', `Caminho tranquilo, +${r.s} sementes`)); b.addEventListener('click', () => { if (!busy && mode === 'fim' && !$('fim').hidden) nextSeason(undefined, r); }); return b; }));
+  const n = (G.season + 1) % CAPS.length; $('rotas-t').textContent = TX('{0}: {1}. Por onde você vai?', n ? TX('Capítulo {0}', n + 1) : TX('Ano {0}', G.ciclo + 2), CAPS[n].t);
+  $('rotas').replaceChildren(...G.rota.map(r => { const b = el('button'), C = CLIMAS[r.c]; b.type = 'button'; b.append(el('strong', C ? C.n : TX('Céu aberto')), el('span', C ? C.r : TX('Um campo como os de antes'))); if (r.a) b.append(el('small', ACHADOS[r.a].sinal)); else if (r.s) b.append(el('small', TX('Caminho tranquilo, +{0} sementes', r.s))); b.addEventListener('click', () => { if (!busy && mode === 'fim' && !$('fim').hidden) nextSeason(undefined, r); }); return b; }));
 }
 function aba(v) {
   view = v; for (const [i, k] of [['a-melhorias', 'melhorias'], ['a-raizes', 'raizes'], ['a-papeis', 'papeis']]) $(i).setAttribute('aria-selected', k === v); $('rolo').hidden = $('ficha').hidden = v !== 'melhorias'; $('raizes').hidden = v !== 'raizes'; $('papeis').hidden = v !== 'papeis';
-  $('saldo').lastChild.textContent = v === 'raizes' ? ' sementes' : ' almas'; $('saldo').hidden = v === 'papeis'; $('n-almas2').textContent = v === 'raizes' ? G.sem : fmt(G.souls); $('f-arvore').textContent = back === 'fim' ? 'Voltar' : 'Voltar ao campo';
+  $('saldo').lastChild.textContent = ' ' + TX(v === 'raizes' ? 'sementes' : 'almas'); $('saldo').hidden = v === 'papeis'; $('n-almas2').textContent = v === 'raizes' ? G.sem : fmt(G.souls); $('f-arvore').textContent = TX(back === 'fim' ? 'Voltar' : 'Voltar ao campo');
   if (v === 'melhorias') tree(); else if (v === 'raizes') raizes(); else { papeis(); memorias(); }
 }
 function raizes() {
-  const c = compras(), f = POR - c % POR, g = ganho(); $('regra').textContent = back === 'fim' ? 'Raízes nunca se perdem. Plante agora ou guarde as sementes para depois.' : `Almas e melhorias ficam neste campo. Sementes e raízes seguem com você. Ao terminar aqui você ganha ${g.campo + g.melhorias + g.rota}: ${g.campo} pelo campo${g.rota ? `, ${g.rota} pelo caminho tranquilo` : ''} e ${g.melhorias} pelas ${c} melhorias. ${f === 1 ? 'Falta 1 compra' : `Faltam ${f} compras`} para mais uma.`;
+  const c = compras(), f = POR - c % POR, g = ganho(); $('regra').textContent = back === 'fim' ? TX('Raízes nunca se perdem. Plante agora ou guarde as sementes para depois.') : TX('Almas e melhorias ficam neste campo. Sementes e raízes seguem com você. Ao terminar aqui você ganha {0}: {1} pelo campo{2} e {3} pelas {4} melhorias. {5} para mais uma.', g.campo + g.melhorias + g.rota, g.campo, g.rota ? TX(', {0} pelo caminho tranquilo', g.rota) : '', g.melhorias, c, f === 1 ? TX('Falta 1 compra') : TX('Faltam {0} compras', f));
   $('b-sem').hidden = back === 'fim'; $('b-sem').firstElementChild.style.width = c % POR / POR * 100 + '%';
-  for (const r of RAIZES) { const l = Z(r.id), full = l >= r.max, e = r.el; e.classList.toggle('tem', l > 0); e.querySelector('strong').textContent = full ? r.t(l) : `${r.t(l)} → ${r.t(l + 1)}`; const b = e.querySelector('button'); b.disabled = full || G.sem < rcost(r); b.textContent = full ? 'Completa' : `${rcost(r)} sementes`; }
+  for (const r of RAIZES) { const l = Z(r.id), full = l >= r.max, e = r.el; e.classList.toggle('tem', l > 0); e.querySelector('strong').textContent = full ? r.t(l) : `${r.t(l)} → ${r.t(l + 1)}`; const b = e.querySelector('button'); b.disabled = full || G.sem < rcost(r); b.textContent = full ? TX('Completa') : TX('{0} sementes', rcost(r)); }
 }
 function plantar(r) { if (Z(r.id) >= r.max || G.sem < rcost(r)) return; G.sem -= rcost(r); G.raiz[r.id] = Z(r.id) + 1; if (back !== 'fim') { if (r.id === 'mofo') { G.lv.esporo = 1; } if (r.id === 'viva') G.lv.viva = 1; } Snd.buy(); save(); aba('raizes'); }
-function papeis() { $('lista').replaceChildren(...PAPEIS.map((p, i) => { const e = document.createElement('article'), h = document.createElement('h3'), t = document.createElement('p'), ok = G.papeis.includes(i); e.className = ok ? '' : 'falta'; h.textContent = ok ? p.t : 'Ainda no campo'; if (ok) versos(t, p.b); else t.textContent = `Capítulo ${p.c + 1}`; e.append(h, t); return e; })); }
+function papeis() { $('lista').replaceChildren(...PAPEIS.map((p, i) => { const e = document.createElement('article'), h = document.createElement('h3'), t = document.createElement('p'), ok = G.papeis.includes(i); e.className = ok ? '' : 'falta'; h.textContent = ok ? p.t : TX('Ainda no campo'); if (ok) versos(t, p.b); else t.textContent = TX('Capítulo {0}', p.c + 1); e.append(h, t); return e; })); }
 // ---------- atualização: compara a versão aberta com a publicada e troca com um toque ----------
 function atualizador() {
   if (!/^https?:$/.test(location.protocol)) return; // aberto do zip: não há de onde atualizar
-  const { versao: minha, quando } = document.documentElement.dataset; let nova = null, ocupado = false; if (!minha) return;
-  const diz = t => { $('m-versao').textContent = t; if (!$('b-nova').hidden) { $('capa-nova').textContent = t; $('capa-nova').hidden = false; } };
+  const { versao: minha, quando: q0 = '' } = document.documentElement.dataset, quando = EN ? q0.replace(/^(\d+)\/(\d+) às (.+)$/, (_, d, m, h) => `${m}/${d} at ${h}`) : q0; let nova = null, ocupado = false; if (!minha) return;
+  const diz = t => { t = TX(t); $('m-versao').textContent = t; if (!$('b-nova').hidden) { $('capa-nova').textContent = t; $('capa-nova').hidden = false; } };
   const procura = async manual => {
     if (ocupado) return; if (manual) diz('Procurando');
     try { const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json(); if (!/^\w{6,40}$/.test(j.v)) throw 0; nova = j.v === minha ? null : j; }
     catch { if (manual) diz('Sem conexão com o site. Tente de novo daqui a pouco.'); return; }
-    $('nova').hidden = $('b-nova').hidden = !nova; $('b-atualizar').textContent = nova ? 'Atualizar agora' : 'Procurar atualização'; $('b-atualizar').classList.toggle('forte', !!nova);
-    if (nova) diz('Saiu uma versão nova. Seu progresso continua.'); else { $('capa-nova').hidden = true; $('m-versao').textContent = (manual ? 'Você já está na mais nova, de ' : 'Versão de ') + quando; }
+    $('nova').hidden = $('b-nova').hidden = !nova; $('b-atualizar').textContent = TX(nova ? 'Atualizar agora' : 'Procurar atualização'); $('b-atualizar').classList.toggle('forte', !!nova);
+    if (nova) diz('Saiu uma versão nova. Seu progresso continua.'); else { $('capa-nova').hidden = true; $('m-versao').textContent = TX(manual ? 'Você já está na mais nova, de {0}' : 'Versão de {0}', quando); }
   };
   const troca = async () => {
     if (ocupado || busy) return; ocupado = true; diz('Atualizando'); save();
     try { const alvo = location.pathname + '?v=' + nova.v, [a] = await Promise.all([alvo, location.pathname].map(async u => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw 0; return r.text(); })); if (!a.includes(`data-versao="${nova.v}"`)) { ocupado = false; diz('A versão nova ainda está chegando ao site. Tente de novo em um minuto.'); return; } location.replace(alvo); }
     catch { ocupado = false; diz('A atualização não baixou. Verifique a internet e tente de novo.'); }
   };
-  $('versao').hidden = false; $('m-versao').textContent = 'Versão de ' + quando; $('b-atualizar').addEventListener('click', () => nova ? troca() : procura(true)); $('b-nova').addEventListener('click', troca);
-  if (new URLSearchParams(location.search).get('v') === minha) { history.replaceState(null, '', location.pathname); $('capa-nova').textContent = 'Jogo atualizado. Seu progresso está aqui.'; $('capa-nova').hidden = false; }
+  $('versao').hidden = false; $('m-versao').textContent = TX('Versão de {0}', quando); $('b-atualizar').addEventListener('click', () => nova ? troca() : procura(true)); $('b-nova').addEventListener('click', troca);
+  if (new URLSearchParams(location.search).get('v') === minha) { history.replaceState(null, '', location.pathname); $('capa-nova').textContent = TX('Jogo atualizado. Seu progresso está aqui.'); $('capa-nova').hidden = false; }
   else procura(); document.addEventListener('visibilitychange', () => { if (!document.hidden) procura(); }); setInterval(() => { if (!document.hidden) procura(); }, 300000);
 }
 const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt !== undefined) e.textContent = txt; if (cls) e.className = cls; return e; };
 const versos = (e, t) => { e.replaceChildren(...t.split('\n').map(v => el('span', v))); return e; };
 const tempo = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
-const linhas = a => { const d = el('dl'); for (const [k, v] of a) { const w = el('div'); w.append(el('dt', k), el('dd', v)); d.append(w); } return d; };
+const linhas = a => { const d = el('dl'); for (const [k, v] of a) { const w = el('div'); w.append(el('dt', TX(k)), el('dd', v)); d.append(w); } return d; };
 function memorias() {
-  $('achados').replaceChildren(...TODOS.map(k => { const D = ACHADOS[k], g = G.achados[k], e = el('article', undefined, g ? '' : 'falta'); e.append(el('h3', g ? D.n : 'Ainda não encontrado'), g ? versos(el('p'), D.b) : el('p', D.dica)); if (g) e.append(el('small', D.m), el('small', `${g.n === 1 ? 'Visto uma vez' : `Visto ${g.n} vezes`}, a primeira no ano ${g.ano + 1}`)); return e; }));
-  $('diario').replaceChildren(...(G.diario.length ? [...G.diario].reverse().map(d => { const a = el('article'); if (/^data:image\/jpeg;base64,/.test(d.foto)) { const i = el('img'); i.src = d.foto; i.alt = CAPS[d.cap].t; a.append(i); } a.append(el('h3', CAPS[d.cap].t), el('small', `Ano ${d.ano + 1}, capítulo ${d.cap + 1}`), linhas([['Espigas', fmt(d.cut)], ['Almas', fmt(d.almas)], ['Duração', tempo(d.t)], ['Melhorias', d.n], ...(CLIMAS[d.clima] ? [['Tempo do dia', CLIMAS[d.clima].n]] : []), ...(ACHADOS[d.achado] ? [['Achado', ACHADOS[d.achado].n]] : []), ['Papéis', `${d.papeis} de ${PAPEIS.filter(p => p.c === d.cap).length}`]])); return a; }) : [el('p', 'Cada campo terminado vira uma página aqui.')]));
-  const c = G.campo; $('numeros').replaceChildren(...[['Neste campo', [['Espigas ceifadas', fmt(c.cut || 0)], ['Almas recolhidas', fmt(c.almas || 0)], ['Espigas douradas', fmt(c.ouro || 0)], ['Tempo', tempo(c.t || 0)]]], ['Desde o começo', [['Espigas ceifadas', fmt(G.cut)], ['Almas recolhidas', fmt(G.total)], ['Espigas douradas', fmt(G.st.ouro)], ['Maior reação de esporos', fmt(G.st.reacao)], ['Campos terminados', G.st.campos], ['Ano atual', G.ciclo + 1], ['Tempo no trigal', tempo(G.time)]]]].map(([t, l]) => { const a = el('article'); a.append(el('h3', t), linhas(l)); return a; }));
-  $('foices').replaceChildren(...FOICES.map((f, i) => { const b = el('button'), ok = f.ok(), m = el('i'); b.type = 'button'; b.disabled = !ok; b.setAttribute('aria-pressed', G.foice === i); const cor = v => 'rgb(' + v.map(x => Math.min(255, x * 165 | 0)) + ')'; m.style.background = ok ? cor(f.lam) : '#241512'; b.append(m, el('strong', f.n), el('small', G.foice === i ? 'Na sua mão' : ok ? 'Usar' : f.como)); b.addEventListener('click', () => { G.foice = i; Snd.buy(); save(); memorias(); }); return b; }));
+  $('achados').replaceChildren(...TODOS.map(k => { const D = ACHADOS[k], g = G.achados[k], e = el('article', undefined, g ? '' : 'falta'); e.append(el('h3', g ? D.n : TX('Ainda não encontrado')), g ? versos(el('p'), D.b) : el('p', D.dica)); if (g) e.append(el('small', D.m), el('small', TX('{0}, a primeira no ano {1}', g.n === 1 ? TX('Visto uma vez') : TX('Visto {0} vezes', g.n), g.ano + 1))); return e; }));
+  $('diario').replaceChildren(...(G.diario.length ? [...G.diario].reverse().map(d => { const a = el('article'); if (/^data:image\/jpeg;base64,/.test(d.foto)) { const i = el('img'); i.src = d.foto; i.alt = CAPS[d.cap].t; a.append(i); } a.append(el('h3', CAPS[d.cap].t), el('small', TX('Ano {0}, capítulo {1}', d.ano + 1, d.cap + 1)), linhas([['Espigas', fmt(d.cut)], ['Almas', fmt(d.almas)], ['Duração', tempo(d.t)], ['Melhorias', d.n], ...(CLIMAS[d.clima] ? [['Tempo do dia', CLIMAS[d.clima].n]] : []), ...(ACHADOS[d.achado] ? [['Achado', ACHADOS[d.achado].n]] : []), ['Papéis', TX('{0} de {1}', d.papeis, PAPEIS.filter(p => p.c === d.cap).length)]])); return a; }) : [el('p', TX('Cada campo terminado vira uma página aqui.'))]));
+  const c = G.campo; $('numeros').replaceChildren(...[['Neste campo', [['Espigas ceifadas', fmt(c.cut || 0)], ['Almas recolhidas', fmt(c.almas || 0)], ['Espigas douradas', fmt(c.ouro || 0)], ['Tempo', tempo(c.t || 0)]]], ['Desde o começo', [['Espigas ceifadas', fmt(G.cut)], ['Almas recolhidas', fmt(G.total)], ['Espigas douradas', fmt(G.st.ouro)], ['Maior reação de esporos', fmt(G.st.reacao)], ['Campos terminados', G.st.campos], ['Ano atual', G.ciclo + 1], ['Tempo no trigal', tempo(G.time)]]]].map(([t, l]) => { const a = el('article'); a.append(el('h3', TX(t)), linhas(l)); return a; }));
+  $('foices').replaceChildren(...FOICES.map((f, i) => { const b = el('button'), ok = f.ok(), m = el('i'); b.type = 'button'; b.disabled = !ok; b.setAttribute('aria-pressed', G.foice === i); const cor = v => 'rgb(' + v.map(x => Math.min(255, x * 165 | 0)) + ')'; m.style.background = ok ? cor(f.lam) : '#241512'; b.append(m, el('strong', f.n), el('small', G.foice === i ? TX('Na sua mão') : ok ? TX('Usar') : f.como)); b.addEventListener('click', () => { G.foice = i; Snd.buy(); save(); memorias(); }); return b; }));
 }
 function baixar(blob, nome) { const a = el('a'), u = URL.createObjectURL(blob); a.href = u; a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
-function exportar() { save(); const s = localStorage.getItem(SAVE); if (!s) { $('m-copia').textContent = 'Este navegador não deixa salvar, então não há o que copiar.'; return; } baixar(new Blob([s], { type: 'application/json' }), 'almas-do-trigal-2.json'); $('m-copia').textContent = 'Cópia criada. Abra este mesmo menu no outro aparelho e escolha o arquivo.'; }
+function exportar() { save(); const s = localStorage.getItem(SAVE); if (!s) { $('m-copia').textContent = TX('Este navegador não deixa salvar, então não há o que copiar.'); return; } baixar(new Blob([s], { type: 'application/json' }), 'almas-do-trigal-2.json'); $('m-copia').textContent = TX('Cópia criada. Abra este mesmo menu no outro aparelho e escolha o arquivo.'); }
 function valido(o) { // um arquivo de fora só entra se cada campo tiver o formato esperado
   const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, int = (v, a, b) => Number.isInteger(v) && num(v, a, b), obj = v => v && typeof v === 'object' && !Array.isArray(v), nivel = (v, l) => obj(v) && Object.entries(v).every(([k, n]) => l.some(x => x.id === k && int(n, 0, x.max)));
   return obj(o) && typeof o.field === 'string' && atob(o.field).length === TOTAL / 4 && Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => num(v, -1e4, 1e4)) && int(o.season, 0, CAPS.length - 1) && int(o.ciclo, 0, 200) && [o.souls, o.total, o.time, o.cut, o.sem].every(v => num(v, 0, 1e300)) && nivel(o.lv, NOS) && nivel(o.raiz, RAIZES) && Array.isArray(o.papeis) && o.papeis.every(v => int(v, 0, PAPEIS.length - 1)) && obj(o.opt) && obj(o.seen)
@@ -489,10 +492,10 @@ function valido(o) { // um arquivo de fora só entra se cada campo tiver o forma
     && (!o.campo?.achado || (TODOS.includes(o.campo.achado.k) && [o.campo.achado.x, o.campo.achado.z].every(v => num(v, -HALF, HALF)))) && (!o.campo?.canto || ['x', 'z', 'on', 'n', 'fim'].every(k => num(o.campo.canto[k], -HALF, HALF))) && [undefined, 0, 1].includes(o.campo?.safra) && [undefined, 0, 2].includes(o.campo?.bonus) && (!o.rota || (Array.isArray(o.rota) && o.rota.length === 2 && o.rota.every(r => obj(r) && int(r.c, 0, 4) && (r.a === '' || TODOS.includes(r.a)) && [0, 2].includes(r.s))))
     && (o.foice === undefined || int(o.foice, 0, FOICES.length - 1));
 }
-async function importar(f) { if (!f) return; let s, ok = false; try { s = await f.text(); ok = valido(JSON.parse(s)); } catch { /* arquivo ilegível: a mensagem abaixo explica */ } if (!ok) { $('m-copia').textContent = 'Este arquivo não é uma cópia do Almas do Trigal II. Nada foi alterado.'; return; } busy = true; localStorage.setItem(SAVE, s); location.reload(); }
+async function importar(f) { if (!f) return; let s, ok = false; try { s = await f.text(); ok = valido(JSON.parse(s)); } catch { /* arquivo ilegível: a mensagem abaixo explica */ } if (!ok) { $('m-copia').textContent = TX('Este arquivo não é uma cópia do Almas do Trigal II. Nada foi alterado.'); return; } busy = true; localStorage.setItem(SAVE, s); location.reload(); }
 function fotografar(sim) { foto = sim ? 1 : 0; zoom = 1; $('v-zoom').value = 1; show('jogo'); $('hud').hidden = $('titulo').hidden = !!sim; $('foto').hidden = !sim; $('m-foto').textContent = ''; if (sim) $('titulo').classList.remove('vai'); }
-function clicar() { render(.001); $('cena').toBlob(async b => { if (!b) return; const n = 'trigal.jpg', f = new File([b], n, { type: 'image/jpeg' }); if (inp.touch && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } baixar(b, n); $('m-foto').textContent = 'Foto salva nos downloads'; setTimeout(() => { $('m-foto').textContent = ''; }, 3000); }, 'image/jpeg', .93); }
-function leu(i) { G.papeis.push(i); G.sem += 1; Snd.page(); $('papel-t').textContent = PAPEIS[i].t; versos($('papel-b'), PAPEIS[i].b); $('papel-n').textContent = `Papel ${G.papeis.length} de ${PAPEIS.length}, mais 1 semente`; show('papel'); save(); }
+function clicar() { render(.001); $('cena').toBlob(async b => { if (!b) return; const n = 'trigal.jpg', f = new File([b], n, { type: 'image/jpeg' }); if (inp.touch && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } baixar(b, n); $('m-foto').textContent = TX('Foto salva nos downloads'); setTimeout(() => { $('m-foto').textContent = ''; }, 3000); }, 'image/jpeg', .93); }
+function leu(i) { G.papeis.push(i); G.sem += 1; Snd.page(); $('papel-t').textContent = PAPEIS[i].t; versos($('papel-b'), PAPEIS[i].b); $('papel-n').textContent = TX('Papel {0} de {1}, mais 1 semente', G.papeis.length, PAPEIS.length); show('papel'); save(); }
 function sentar() { if (near !== 'banco') return; G.seen.sat = 1; standT = finalT = inp.mexeu = 0; pl.yaw = Math.atan2(Math.sin(pl.yaw), Math.cos(pl.yaw)); show('banco'); }
 let mctx, mimg;
 function mapa() { // o que falta, visto de cima
@@ -512,7 +515,7 @@ async function nextSeason(ate, rota) {
 }
 function abertura() {
   const k = G.seen.marca; if (ACHADOS[k] && marca(k)) { delete G.seen.marca; letreiro(`${G.season + 1}. ${cap().t}`, CLIMAS[G.clima]?.p || cap().p, ACHADOS[k].m); return; }
-  letreiro(`${G.season + 1}. ${cap().t}`, CLIMAS[G.clima]?.p || cap().p, G.ciclo ? `Ano ${G.ciclo + 1}: ${ano().novo}` : `Novo neste campo: ${cap().novo.toLowerCase()}`); }
+  letreiro(`${G.season + 1}. ${cap().t}`, CLIMAS[G.clima]?.p || cap().p, G.ciclo ? TX('Ano {0}: {1}', G.ciclo + 1, ano().novo) : TX('Novo neste campo: {0}', cap().novo.toLowerCase())); }
 function letreiro(a, b, c) { const e = $('titulo'); e.querySelector('h2').textContent = a; e.querySelector('p').textContent = b; e.querySelector('small').textContent = c; e.classList.remove('vai'); void e.offsetWidth; e.classList.add('vai'); }
 
 // ---------- salvar ----------
@@ -520,6 +523,9 @@ function save() { if (mode === 'capa' || busy) return; try { const b = new Uint8
 function load() { try { const o = JSON.parse(localStorage.getItem(SAVE)); if (!o?.field) return null; const b = atob(o.field), k = new Uint8Array(TOTAL); for (let i = 0; i < TOTAL; i++) k[i] = b.charCodeAt(i >> 2) >> (i & 3) * 2 & 3;[pl.x, pl.z, pl.yaw] = o.pos; delete o.field; delete o.pos; G = { ...G, ...o, opt: { ...G.opt, ...o.opt } }; return k; } catch { return null; } }
 
 // ---------- entrada ----------
+function opiniao(url) { // só endereço https; abre em outra aba, sem levar nada do jogador
+  const ok = /^https:\/\/[^\s"<>]+$/.test(url); for (const i of ['a-opiniao', 'a-opiniao2']) { const a = $(i); a.hidden = !ok; if (ok) a.href = url; } return ok;
+}
 function wire() {
   const cv = $('cena'); let arr = null; // arrastar com o botão: modo foto, ou navegador que não prende o mouse
   document.addEventListener('pointerdown', e => { inp.touch = e.pointerType === 'touch'; }, true);
@@ -536,12 +542,12 @@ function wire() {
   addEventListener('keydown', e => { if (mode === 'banco') { levantar(); return; } if (foto) { if (e.code === 'Escape' || e.code === 'KeyP') { fotografar(0); return; } if (e.code === 'Tab') { e.preventDefault(); return; } } if (mode === 'papel') { if (['Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); show('jogo'); } return; } if (mode === 'arvore' && back === 'fim') { if (e.code === 'Escape') { back = 'jogo'; finish(); } return; } if (mode === 'capa' || mode === 'fim' || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Tab' && mode !== 'ajustes') { e.preventDefault(); if (!e.repeat) { if (mode !== 'arvore') view = 'melhorias'; show(mode === 'arvore' ? 'jogo' : 'arvore'); } return; } if (e.code === 'Escape') { if (!e.repeat && performance.now() - inp.solto > 300) show(mode === 'jogo' ? 'ajustes' : 'jogo'); return; } if (mode !== 'jogo') return; if (e.code === 'Enter' && sobra()) { e.preventDefault(); finish(); return; } if (e.code === 'KeyF' && !foto) sentar(); if (e.code === 'KeyP' && !e.repeat) { fotografar(1); return; } if (e.code === 'KeyM') $('mapa').hidden = !$('mapa').hidden; if (e.code === 'Digit1') cast('vento'); if (e.code === 'Digit2') cast('hora'); if (e.code === 'Space') { inp.hold = true; e.preventDefault(); } if (e.code.startsWith('Arrow')) e.preventDefault(); inp.keys[e.code] = true; });
   addEventListener('keyup', e => { inp.keys[e.code] = false; if (e.code === 'Space') inp.hold = false; }); addEventListener('blur', () => { inp.keys = {}; inp.hold = false; });
   const on = (i, f) => $(i).addEventListener('click', f); on('b-arvore', () => { view = 'melhorias'; show('arvore'); }); on('f-arvore', () => { if (back === 'fim') { back = 'jogo'; finish(); } else show('jogo'); }); on('b-raizes', () => { back = 'fim'; view = 'raizes'; show('arvore'); }); on('a-melhorias', () => aba('melhorias')); on('a-raizes', () => aba('raizes')); on('a-papeis', () => aba('papeis')); on('f-papel', () => show('jogo')); on('b-banco', sentar); on('b-terminar', () => { if (sobra()) finish(); }); $('banco').addEventListener('pointerdown', levantar); on('b-foto', () => fotografar(1)); on('f-foto', () => fotografar(0)); on('b-clicar', clicar); $('v-zoom').addEventListener('input', () => { zoom = +$('v-zoom').value; }); on('b-exportar', exportar); on('b-importar', () => $('v-arquivo').click()); $('v-arquivo').addEventListener('change', () => { importar($('v-arquivo').files[0]); $('v-arquivo').value = ''; }); on('b-ajustes', () => show('ajustes')); on('f-ajustes', () => show('jogo')); on('f-comprar', () => buy(sel));
-  on('b-tela', () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); p?.catch?.(() => { $('b-tela').textContent = 'Tela cheia indisponível aqui'; }); });
-  let sure = 0; on('b-zerar', () => { if (!sure) { sure = 1; $('b-zerar').textContent = 'Apagar tudo mesmo?'; setTimeout(() => { sure = 0; $('b-zerar').textContent = 'Recomeçar do zero'; }, 4000); return; } G = { ...G, souls: 0, total: 0, season: 0, ciclo: 0, sem: 0, raiz: {}, papeis: [], lv: {}, time: 0, cut: 0, seen: {}, st: { ouro: 0, campos: 0, reacao: 0 }, campo: {}, diario: [], foice: 0, fim: 0, clima: 0, achados: {}, rota: null }; show('jogo'); nextSeason(0); });
+  on('b-tela', () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); p?.catch?.(() => { $('b-tela').textContent = TX('Tela cheia indisponível aqui'); }); });
+  let sure = 0; on('b-zerar', () => { if (!sure) { sure = 1; $('b-zerar').textContent = TX('Apagar tudo mesmo?'); setTimeout(() => { sure = 0; $('b-zerar').textContent = TX('Recomeçar do zero'); }, 4000); return; } G = { ...G, souls: 0, total: 0, season: 0, ciclo: 0, sem: 0, raiz: {}, papeis: [], lv: {}, time: 0, cut: 0, seen: {}, st: { ouro: 0, campos: 0, reacao: 0 }, campo: {}, diario: [], foice: 0, fim: 0, clima: 0, achados: {}, rota: null }; show('jogo'); nextSeason(0); });
   const o = G.opt; for (const [i, k] of [['v-musica', 'm'], ['v-efeitos', 'f'], ['v-giro', 'giro']]) { $(i).value = o[k]; $(i).addEventListener('input', () => { G.opt[k] = +$(i).value; Snd.setVol(G.opt.m, G.opt.f); }); }
   const fone = matchMedia('(pointer:coarse)').matches, MARCA = 'almas-ultra', sinal = v => { try { if (v) localStorage.setItem(MARCA, '1'); else localStorage.removeItem(MARCA); } catch { /* sem armazenamento */ } };
-  if (fone) $('v-qual').querySelector('[value="3"]').textContent = 'Ultra (experimental no celular)';
-  const aviso = t => { $('m-qual').textContent = t; $('m-qual').hidden = !t; };
+  if (fone) $('v-qual').querySelector('[value="3"]').textContent = TX('Ultra (experimental no celular)');
+  const aviso = t => { t = TX(t); $('m-qual').textContent = t; $('m-qual').hidden = !t; };
   let espera = 0, perdeu = false; const cai = () => { clearTimeout(espera); sinal(0); G.opt.qual = $('v-qual').value = '2'; aviso('Este aparelho não abriu o Ultra. Ficou no Alto.'); };
   addEventListener('pagehide', () => { if (!perdeu) sinal(0); }); // fechar a página não é travar
   $('cena').addEventListener('webglcontextlost', () => { if (G.opt.qual !== '3' || perdeu) return; perdeu = true; save(); sinal(1); location.reload(); }); // a placa desistiu: reabre no Alto
@@ -553,7 +559,8 @@ function wire() {
   const vf = () => { $('fps').hidden = !o.fps; }; $('v-fps').checked = !!o.fps; vf(); $('v-fps').addEventListener('change', () => { G.opt.fps = o.fps = $('v-fps').checked ? 1 : 0; vf(); save(); });
   $('v-qual').value = o.qual; $('v-qual').addEventListener('change', async () => { G.opt.qual = $('v-qual').value; aviso(G.opt.qual === '3' ? 'Preparando o Ultra' : ''); await raf(); await raf(); aviso(''); ql(); save(); }); ql();
   on('b-jogar', () => { Snd.setVol(G.opt.m, G.opt.f); Snd.start(G.season); $('capa').classList.add('sai'); setTimeout(() => { $('capa').hidden = true; }, 1400); if (!alive && G.season === CAPS.length - 1 && !G.fim && !G.pago) { ending = now || .01; adeus = 1; show('jogo'); } else if (!alive && falta()) { show('jogo'); rebrota(); } else if (!alive && pend() && !G.pago) { ending = now || .01; show('jogo'); } else if (!alive) { mode = 'jogo'; finish(); } else { show('jogo'); setTimeout(abertura, 1500); } });
-  atualizador();
+  $('v-idioma').value = IDIOMA; const troca = v => { save(); location.replace(location.pathname + '?lang=' + v); }; $('v-idioma').addEventListener('change', () => troca($('v-idioma').value)); on('b-idioma', () => troca(EN ? 'pt' : 'en')); $('b-idioma').textContent = EN ? 'Português' : 'English'; $('b-idioma').lang = EN ? 'pt-BR' : 'en';
+  opiniao(OPINIAO); atualizador();
   document.addEventListener('visibilitychange', () => { save(); Snd.pause(document.hidden); inp.hold = false; }); addEventListener('pagehide', save); setInterval(save, 10000);
 }
 
@@ -561,6 +568,6 @@ function wire() {
   const b = $('b-jogar'), bar = b.querySelector('i'), prog = (a, z) => async p => { bar.style.width = (a + (z - a) * p) * 100 + '%'; await raf(); };
   try {
     await raf(); await R.init($('cena'), prog(0, .4)); const s = load(); chegada(); sow(s); luz(1); await R.skyNow(prog(.4, 1));
-    buildTree(); for (const r of RAIZES) { const e = r.el = document.createElement('article'); e.innerHTML = svg(r.ic) + '<h3></h3><p></p><strong></strong><button type="button"></button>'; e.querySelector('h3').textContent = r.n; e.querySelector('p').textContent = r.d; e.querySelector('button').addEventListener('click', () => plantar(r)); $('grade').append(e); } shown = G.souls; wire(); b.disabled = false; b.classList.add('forte'); b.querySelector('span').textContent = s ? 'Continuar' : 'Entrar no campo'; last = performance.now(); requestAnimationFrame(loop);
-  } catch (e) { console.error(e); b.hidden = true; const m = $('capa-erro'); m.hidden = false; m.textContent = e.message === 'webgl2' ? 'Este navegador não abriu os gráficos 3D (WebGL2). Ative a aceleração de hardware ou tente outro navegador.' : 'O campo não conseguiu abrir neste aparelho. Atualize o navegador ou o driver de vídeo e tente de novo.'; }
+    buildTree(); for (const r of RAIZES) { const e = r.el = document.createElement('article'); e.innerHTML = svg(r.ic) + '<h3></h3><p></p><strong></strong><button type="button"></button>'; e.querySelector('h3').textContent = r.n; e.querySelector('p').textContent = r.d; e.querySelector('button').addEventListener('click', () => plantar(r)); $('grade').append(e); } shown = G.souls; wire(); b.disabled = false; b.classList.add('forte'); b.querySelector('span').textContent = TX(s ? 'Continuar' : 'Entrar no campo'); last = performance.now(); requestAnimationFrame(loop);
+  } catch (e) { console.error(e); b.hidden = true; const m = $('capa-erro'); m.hidden = false; m.textContent = TX(e.message === 'webgl2' ? 'Este navegador não abriu os gráficos 3D (WebGL2). Ative a aceleração de hardware ou tente outro navegador.' : 'O campo não conseguiu abrir neste aparelho. Atualize o navegador ou o driver de vídeo e tente de novo.'); }
 })();

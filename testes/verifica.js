@@ -80,8 +80,22 @@ const casos = {
   async 'menus: fechar não repete o título do capítulo'() {
     const J = await abrir(); J.roda("sow(null); show('jogo')"); const c = J.el('titulo').classList, tirou = []; c.remove = x => tirou.push(x); J.roda("show('arvore')"); assert(tirou.includes('vai')); tirou.length = 0; J.roda("show('jogo')"); assert(!tirou.includes('vai'));
   },
+  async 'idioma: toda frase do jogo e da página tem inglês, com os mesmos encaixes'() {
+    const J = await abrir({ lingua: 'en-US' }); assert.strictEqual(J.roda('IDIOMA'), 'en'); const D = JSON.parse(J.roda('JSON.stringify(INGLES)')), falta = new Set(), le = f => fs.readFileSync(path.join(__dirname, '..', 'v2', f), 'utf8'), js = le('js/game.js').replace(/^\s*\/\/.*$/gm, ''), html = le('index.html');
+    const quer = t => { if (!Object.hasOwn(D, t)) falta.add(t); }, solta = t => t.replace(/\\n/g, '\n');
+    for (const [, t] of js.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) if (/[à-úÀ-Ú]/.test(t) && t !== 'Português') quer(solta(t));
+    for (const [, t] of js.matchAll(/TX\('((?:[^'\\]|\\.)*)'/g)) quer(solta(t));
+    const corpo = html.slice(html.indexOf('<body>')).replace(/<script[^]*?<\/script>/g, '').replace(/<kbd>.*?<\/kbd>/g, '').replace(/<(\w+)[^>]*data-pronto[^>]*>[^<]*/g, ''); for (const [, t] of corpo.matchAll(/>([^<]*[a-zà-ú][^<]*)</gi)) quer(t.trim()); for (const [, t] of corpo.matchAll(/aria-label="([^"]+)"/g)) quer(t);
+    for (const [k, v] of Object.entries(D)) { const e = t => [...new Set(t.match(/\{\d\}/g) || [])].sort().join(); assert.strictEqual(e(v), e(k), k); assert(v.trim(), k); }
+    J.roda("sow(null); G.ciclo = 1; mode = 'jogo'; for (const n of [...NOS, ...RAIZES]) for (let l = 0; l <= n.max; l++) n.f ? n.t(n.f(l)) : n.t(l); G.papeis = [0, 1]; G.achados = { cervo: { n: 2, ano: 0 } }; for (const v of ['melhorias', 'raizes', 'papeis']) aba(v); finish(); memorias(); abertura(); rebrota(); hud()");
+    for (const t of J.roda('[...faltas]')) falta.add(t); assert.deepStrictEqual([...falta], []); assert.strictEqual(J.roda('fmt(1234)'), '1,234'); assert.strictEqual(J.roda('CAPS[0].t'), 'The Clearing');
+    const K = await abrir(); assert.strictEqual(K.roda('fmt(1234)'), '1.234'); assert.strictEqual(K.roda('CAPS[0].t'), 'O roçado'); const O = await abrir({ lingua: 'en-US', outros: { 'almas-idioma': 'pt' } }); assert.strictEqual(O.roda('IDIOMA'), 'pt', 'a escolha da pessoa vale mais que a do navegador');
+  },
+  async 'opinião: sem endereço o botão não aparece, e só https entra'() {
+    const J = await abrir(); for (const u of ['', 'http://a.b/c', 'javascript:alert(1)', 'https://a.b/"x']) { assert.strictEqual(J.roda(`opiniao(${JSON.stringify(u)})`), false, u); assert.strictEqual(J.el('a-opiniao').hidden, true); } assert(J.roda("opiniao('https://exemplo.com/f')")); assert.strictEqual(J.el('a-opiniao2').hidden, false); assert.strictEqual(J.el('a-opiniao').href, 'https://exemplo.com/f'); assert(J.roda("OPINIAO === '' || /^https:/.test(OPINIAO)"));
+  },
   'versão: o carimbo acompanha os arquivos, senão o celular não saberia que há novidade'() {
-    const { calcula } = require('./versao.js'), d = path.join(__dirname, '..', 'v2'), v = calcula(), html = fs.readFileSync(d + '/index.html', 'utf8'); assert.strictEqual(JSON.parse(fs.readFileSync(d + '/versao.json', 'utf8')).v, v, 'rode node testes/versao.js antes de publicar'); assert(html.includes(`data-versao="${v}"`)); assert.strictEqual((html.match(new RegExp('\\?v=' + v + '"', 'g')) || []).length, 5);
+    const { calcula } = require('./versao.js'), d = path.join(__dirname, '..', 'v2'), v = calcula(), html = fs.readFileSync(d + '/index.html', 'utf8'); assert.strictEqual(JSON.parse(fs.readFileSync(d + '/versao.json', 'utf8')).v, v, 'rode node testes/versao.js antes de publicar'); assert(html.includes(`data-versao="${v}"`)); assert.strictEqual((html.match(new RegExp('\\?v=' + v + '"', 'g')) || []).length, 6);
   },
   'código: sem alert, sem onclick, chaves do CSS fechadas'() {
     const d = path.join(__dirname, '..', 'v2'), css = fs.readFileSync(d + '/style.css', 'utf8'), html = fs.readFileSync(d + '/index.html', 'utf8'), js = fs.readFileSync(d + '/js/game.js', 'utf8'); let n = 0; for (const c of css) { if (c === '{') n++; if (c === '}') assert(--n >= 0, 'chave sobrando no CSS'); } assert.strictEqual(n, 0); assert(!/\son\w+\s*=/.test(html)); assert(!/\balert\(/.test(js));
