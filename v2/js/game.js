@@ -354,10 +354,10 @@ function render(dt) {
   const n = partStep(dt), hr = sstep(0, 1, hourT - now) * sstep(0, 1, now - (hourT - (val('hora') || 1)));
   R.frame({ t: now, dt, eye: [pl.x, pl.y + (calm ? 0 : Math.sin(pl.bob * 2) * .022 * (.35 + sp)), pl.z], yaw: pl.yaw, pitch: pl.pitch, aim: [aim.x, aim.z, val('raio'), aim.on], gold: ouro(), grow: growAt, birds: birdsData(), objs: objetos(), canto: festa > .1 ? [G.campo.canto.x, G.campo.canto.z, festa, 1] : [0, 0, 0, 0], parts: n, waves, rats: ratsData(), papers: PAPEIS.flatMap((p, i) => p.c === G.season && !G.papeis.includes(i) ? [M.mul(M.tr(p.x, hgt(p.x, p.z), p.z), M.ry(Math.atan2(pl.x - p.x, pl.z - p.z)))] : []), flor: G.ciclo ? Math.min(.22, .10 + .04 * (G.ciclo - 1)) : aurora * .13, raj, zoom: foto ? zoom : 1, foice: FOICES[G.foice] || FOICES[0], scythe: foto || mode === 'capa' || mode === 'fim' || mode === 'banco' ? null : scytheM(), dim: dim * dim, hour: hr || 0 });
 }
-let meio = false, folga = 1200, subiu = false;
+let ultraFalhou = () => { }, meio = false, folga = 1200, subiu = false;
 function loop(ts) {
   requestAnimationFrame(loop); if ((mode === 'arvore' || mode === 'ajustes' || mode === 'papel') && (meio = !meio)) return; // atrás de um menu escurecido, metade dos quadros basta
-  const raw = (ts - last) / 1000; last = ts; const dt = Math.min(.05, Math.max(.001, raw)); if (busy) return; step(dt); render(dt); if (mode === 'jogo' && !foto && !G.campo.foto && now - growAt > 7 && alive > planted * .5) retrato();
+  const raw = (ts - last) / 1000; last = ts; const dt = Math.min(.05, Math.max(.001, raw)); if (busy) return; step(dt); render(dt); if (R.ruim && R.q === 3) ultraFalhou(); if (mode === 'jogo' && !foto && !G.campo.foto && now - growAt > 7 && alive > planted * .5) retrato();
   if ((uiT -= dt) < 0) { uiT = .1; hud(); }
   if ((G.opt.qual === 'auto' || G.opt.qual === '3') && mode === 'jogo' && raw < .3) { slow = lerp(slow, raw, .02); if (++seenF > 150 && slow > (R.q > 2 ? .0185 : .0235)) { seenF = 0; slow = .016; if (subiu) { subiu = false; folga = Math.min(folga * 2, 20000); } if (R.q > 2) { if (R.scale > .62) R.scale -= .12; } /* o Ultra só abre mão de resolução */ else if (R.q > 1) R.quality(1); else if (R.scale > .62) R.scale -= .14; else if (R.q) R.quality(0); }
     else if (seenF > folga && R.scale < .99 && slow < .0172) { R.scale = Math.min(1, R.scale + (R.q > 2 ? .12 : .14)); seenF = 0; subiu = true; } } // sobrou folga: devolve a nitidez; se pesar outra vez, espera o dobro antes de tentar de novo
@@ -391,7 +391,7 @@ function tree() {
   const n = sel, l = L(n.id), full = l >= n.max, b = $('f-comprar'); $('ficha').querySelector('h3').textContent = n.n; $('f-desc').textContent = n.d; $('f-efeito').textContent = full ? n.t(n.f(l)) : `${n.t(n.f(l))} → ${n.t(n.f(l + 1))}`;
   b.disabled = !can(n); b.textContent = full ? 'Completo' : PRECISA(n) ? `Chega no capítulo ${n.cap + 1}` : !open(n) ? `Precisa de ${NO[n.pai].n}` : `${fmt(cost(n))} almas`;
 }
-function show(m) { mode = m; for (const i of ['arvore', 'ajustes', 'fim', 'papel', 'banco']) $(i).hidden = i !== m; $('hud').hidden = m !== 'jogo'; $('titulo').hidden = m !== 'jogo'; inp.hold = false; inp.keys = {}; if (m === 'arvore') { aba(view); const r = $('rolo'); r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2; r.scrollTop = r.scrollHeight; } document.activeElement?.blur?.(); prende(); }
+function show(m) { mode = m; for (const i of ['arvore', 'ajustes', 'fim', 'papel', 'banco']) $(i).hidden = i !== m; $('hud').hidden = m !== 'jogo'; $('titulo').hidden = m !== 'jogo'; if (m === 'ajustes' && G.opt.qual === '3' && slow) { $('m-qual').textContent = `Ultra a ${Math.round(1 / slow)} quadros por segundo, com ${Math.round(R.scale * 100)}% da resolução`; $('m-qual').hidden = false; } inp.hold = false; inp.keys = {}; if (m === 'arvore') { aba(view); const r = $('rolo'); r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2; r.scrollTop = r.scrollHeight; } document.activeElement?.blur?.(); prende(); }
 // no computador o mouse fica preso ao campo e vira a cabeça; nas telas com botões ele se solta
 const preso = () => document.pointerLockElement === $('cena'), livreOlhar = () => (mode === 'jogo' && !foto) || mode === 'banco';
 function prende() {
@@ -497,10 +497,14 @@ function wire() {
   let sure = 0; on('b-zerar', () => { if (!sure) { sure = 1; $('b-zerar').textContent = 'Apagar tudo mesmo?'; setTimeout(() => { sure = 0; $('b-zerar').textContent = 'Recomeçar do zero'; }, 4000); return; } G = { ...G, souls: 0, total: 0, season: 0, ciclo: 0, sem: 0, raiz: {}, papeis: [], lv: {}, time: 0, cut: 0, seen: {}, st: { ouro: 0, campos: 0, reacao: 0 }, campo: {}, diario: [], foice: 0, fim: 0, clima: 0, achados: {}, rota: null }; show('jogo'); nextSeason(0); });
   const o = G.opt; for (const [i, k] of [['v-musica', 'm'], ['v-efeitos', 'f'], ['v-giro', 'giro']]) { $(i).value = o[k]; $(i).addEventListener('input', () => { G.opt[k] = +$(i).value; Snd.setVol(G.opt.m, G.opt.f); }); }
   const fone = matchMedia('(pointer:coarse)').matches, MARCA = 'almas-ultra', sinal = v => { try { if (v) localStorage.setItem(MARCA, '1'); else localStorage.removeItem(MARCA); } catch { /* sem armazenamento */ } };
-  if (fone) $('v-qual').querySelector('[value="3"]').remove();
+  if (fone) $('v-qual').querySelector('[value="3"]').textContent = 'Ultra (experimental no celular)';
   const aviso = t => { $('m-qual').textContent = t; $('m-qual').hidden = !t; };
+  let espera = 0, perdeu = false; const cai = () => { clearTimeout(espera); sinal(0); G.opt.qual = $('v-qual').value = '2'; aviso('Este aparelho não abriu o Ultra. Ficou no Alto.'); };
+  addEventListener('pagehide', () => { if (!perdeu) sinal(0); }); // fechar a página não é travar
+  $('cena').addEventListener('webglcontextlost', () => { if (G.opt.qual !== '3' || perdeu) return; perdeu = true; save(); sinal(1); location.reload(); }); // a placa desistiu: reabre no Alto
+  ultraFalhou = () => { cai(); ql(); save(); };
   const ql = () => { // se o Ultra derrubar a página, a marca que ele deixa faz a próxima abertura voltar ao Alto
-    const v = G.opt.qual; R.scale = 1; if (v === '3') sinal(1); const n = R.quality(v === 'auto' ? (fone ? 1 : 2) : +v); if (v === '3') { if (n === 3) setTimeout(() => sinal(0), 5000); else { sinal(0); G.opt.qual = $('v-qual').value = '2'; aviso('Este computador não abriu o Ultra. Ficou no Alto.'); } }
+    const v = G.opt.qual; R.scale = 1; if (v === '3') sinal(1); const n = R.quality(v === 'auto' ? (fone ? 1 : 2) : +v); if (v === '3') { clearTimeout(espera); if (n === 3) espera = setTimeout(() => sinal(0), fone ? 20000 : 5000); else cai(); }
     if (R.ceuMudou) R.skyNow(raf); };
   let caiu = false; try { caiu = !!localStorage.getItem(MARCA); } catch { /* sem armazenamento */ } if (caiu && o.qual === '3') { o.qual = '2'; aviso('O Ultra não terminou de abrir da última vez, então o jogo voltou ao Alto.'); } sinal(0);
   $('v-qual').value = o.qual; $('v-qual').addEventListener('change', async () => { G.opt.qual = $('v-qual').value; aviso(G.opt.qual === '3' ? 'Preparando o Ultra' : ''); await raf(); await raf(); aviso(''); ql(); save(); }); ql();

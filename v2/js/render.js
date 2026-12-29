@@ -43,7 +43,7 @@ const CELL = .35, CH = 16, CN = 20, W = CH * CN, HALF = W * CELL / 2, TOTAL = W 
 const BARN = { x: 13, z: -26, r: 8.2 }, MILL = { x: -25, z: -33, r: 5 }, BANCO = { x: -14, z: 31, r: 3.4 };
 
 const R = (() => {
-  let gl, cv, P = {}, T = {}, FB = {}, B = {}, hdr = true, aniso, pal, scale = 1, samples = 4, q = 2;
+  let gl, cv, P = {}, T = {}, FB = {}, B = {}, hdr = true, hdr11 = true, prova = 0, ruim = false, aniso, pal, scale = 1, samples = 4, q = 2;
   const iA = new Float32Array(TOTAL * 4), iS = new Float32Array(TOTAL * 2), field = new Uint8Array(TOTAL * 4), chunkAlive = new Uint16Array(CN * CN), dirty = new Set(), pk = new Float32Array(TOTAL * 6), cont = new Uint16Array(CN * CN * 4), espera = new Map(); let fieldDirty = true, pkFlor = 0;
   const vol = { prog: 0, strip: 0, cur: 0, ct: 0, mix: 0, ready: 0 }; const STR = 128;
   const PMAX = 3200, pd = new Float32Array(PMAX * 9), bd = new Float32Array(64 * 8), rd = new Float32Array(64 * 8);
@@ -231,7 +231,8 @@ const R = (() => {
 
   async function init(canvas, tick) {
     cv = canvas; gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('webgl2');
-    hdr = !!gl.getExtension('EXT_color_buffer_float'); gl.getExtension('OES_texture_float_linear'); aniso = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    hdr11 = !!gl.getExtension('EXT_color_buffer_float'); hdr = hdr11 || !!gl.getExtension('EXT_color_buffer_half_float'); // alguns celulares só têm a segunda
+    gl.getExtension('OES_texture_float_linear'); aniso = gl.getExtension('EXT_texture_filter_anisotropic'); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     for (const [n, v, f] of [['wheat', SH.wheatV, SH.wheatF], ['ground', SH.groundV, SH.groundF], ['mesh', SH.meshV, SH.meshF], ['depth', SH.depthV, SH.depthF], ['bird', SH.birdV, SH.birdF], ['part', SH.partV, SH.partF], ['mote', SH.moteV, SH.partF], ['wave', SH.waveV, SH.waveF], ['bake', SH.quadV, SH.bakeF], ['sky', SH.skyV, SH.skyF], ['down', SH.quadV, SH.downF], ['up', SH.quadV, SH.upF], ['comp', SH.quadV, SH.compF]]) prog(n, v, f);
     await tick(.15); for (const k in P) { finishProg(P[k]); } await tick(.35);
     T.n3 = noise3(); await tick(.6); T.n2 = noise2(); plant(); await tick(.72);
@@ -254,10 +255,10 @@ const R = (() => {
     if (T[n]) { gl.deleteTexture(T[n]); gl.deleteFramebuffer(FB[n]); } T[n] = gl.createTexture(); T[n + 'z'] = z; gl.bindTexture(gl.TEXTURE_2D, T[n]); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, z, z); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     FB[n] = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, FB[n]); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, T[n], 0); gl.drawBuffers([gl.NONE]); fr = 0;
   }
-  const ceuT = () => { const m = gl.getParameter(gl.MAX_TEXTURE_SIZE); return ultra() && m >= 8192 ? [6144, 1152] : [Math.min(FONE ? 2048 : 4096, m), 768]; };
+  const ceuT = () => { const m = gl.getParameter(gl.MAX_TEXTURE_SIZE); return ultra() && !FONE && m >= 8192 ? [6144, 1152] : [Math.min(FONE ? 2048 : 4096, m), 768]; };
   function panorama(i) { // só recria se o tamanho mudou
     const [w, h] = ceuT(); if (T.sz[i]?.[0] === w) return; if (T.sky[i]) { gl.deleteTexture(T.sky[i]); gl.deleteFramebuffer(FB.sky[i]); }
-    const t = hdr ? tex(w, h, gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT) : tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); T.sky[i] = t; T.sz[i] = [w, h]; FB.sky[i] = fbo(t);
+    const t = hdr && !hdr11 ? tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT) : hdr ? tex(w, h, gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT) : tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); T.sky[i] = t; T.sz[i] = [w, h]; FB.sky[i] = fbo(t);
   }
   // ---------- Ultra: só é montado na primeira vez que alguém liga ----------
   function folhas() { // folhas soltas sobre as copas, a partir dos triângulos do próprio cenário
@@ -358,14 +359,15 @@ const R = (() => {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = 4; i > 0; i--) { const [w, h] = T.bs[i - 1], [a, b] = T.bs[i]; gl.bindFramebuffer(gl.FRAMEBUFFER, FB.bl[i - 1]); gl.viewport(0, 0, w, h); use('up', { uS: T.bl[i], uPx: [1 / a, 1 / b], uGain: .85 }); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.disable(gl.BLEND);
     const e = cam.e, sp4 = project(e[0] + pal.sun[0] * 500, e[1] + pal.sun[1] * 500, e[2] + pal.sun[2] * 500), fz = sp4 ? sstep(1.5, .7, Math.max(Math.abs(sp4[0]), Math.abs(sp4[1]))) : 0;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, RW, RH); use('comp', { uS: T.res, uB: T.bl[0], uSunS: sp4 ? [sp4[0] * .5 + .5, sp4[1] * .5 + .5, fz] : [0, 0, 0], uTint: pal.tint, uT: t, uExp: pal.exp, uDim: s.dim, uAsp: asp, uHour: s.hour }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (UL && prova) { prova--; if (gl.getError() || gl.isContextLost()) ruim = true; } // os primeiros quadros do Ultra são conferidos
   }
   function project(x, y, z) { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w > 0 ? [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w] : null; }
   return {
     init, frame, blocos: { cont, pk, arrumaCampo }, visto, planos, idx, iA, iS, field, chunkAlive, setState, pd, bd, rd, PMAX, cam, skyNow,
     setPal(p) { pal = p; }, get pal() { return pal; }, get size() { return [RW, RH]; },
-    get scale() { return scale; }, set scale(v) { scale = v; }, get q() { return q; }, quality(n) { // 0 baixo, 1 médio, 2 alto, 3 ultra; devolve o nível que de fato ficou
-      if (n === 3 && !pronto) { if (!hdr || FONE) n = 2; else try { montaUltra(); pronto = true; } catch (e) { console.warn('Ultra indisponível:', e.message); n = 2; } }
-      q = n; samples = [0, 2, 4, 4][n]; const z = Math.min([1024, 2048, 2048, 4096][n], gl.getParameter(gl.MAX_TEXTURE_SIZE)); if (T.shz !== z) sombra('sh', z); if (n === 3) { if (!T.sn) sombra('sn', 4096); } else if (T.sn) { gl.deleteTexture(T.sn); gl.deleteFramebuffer(FB.sn); T.sn = FB.sn = null; }
+    get scale() { return scale; }, set scale(v) { scale = v; }, get q() { return q; }, get ruim() { return ruim; }, quality(n) { // 0 baixo, 1 médio, 2 alto, 3 ultra; devolve o nível que de fato ficou
+      if (n === 3 && !pronto) { if (!hdr) n = 2; else try { montaUltra(); pronto = true; } catch (e) { console.warn('Ultra indisponível:', e.message); n = 2; } }
+      q = n; samples = [0, 2, 4, 4][n]; const z = Math.min([1024, 2048, 2048, FONE ? 2048 : 4096][n], gl.getParameter(gl.MAX_TEXTURE_SIZE)); if (T.shz !== z) sombra('sh', z); if (n === 3) { if (!T.sn) sombra('sn', FONE ? 2048 : 4096); for (let i = 0; i < 9 && gl.getError(); i++); prova = 3; ruim = false; } else if (T.sn) { gl.deleteTexture(T.sn); gl.deleteFramebuffer(FB.sn); T.sn = FB.sn = null; }
       return n; }, get ceuMudou() { return T.sz[vol.cur][0] !== ceuT()[0]; },
     markAll() { for (let i = 0; i < CN * CN; i++) dirty.add(i); fieldDirty = true; }, read() { const p = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return gl.getError(); }
   };
