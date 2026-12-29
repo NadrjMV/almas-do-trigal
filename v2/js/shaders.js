@@ -20,7 +20,11 @@ float cloudSh(vec2 p){
 #ifdef ULTRA
 // Ultra: mapa de perto (com o trigo dentro) por cima do mapa do cenário, os dois com borda macia
 uniform mat4 uSN; uniform sampler2DShadow uShN;
+#ifdef CEL
+float macia(sampler2DShadow t, vec3 s, float r){ r*=.7; return .25*(texture(t,vec3(s.xy+vec2(r,r),s.z))+texture(t,vec3(s.xy+vec2(-r,r),s.z))+texture(t,vec3(s.xy+vec2(r,-r),s.z))+texture(t,vec3(s.xy-vec2(r,r),s.z))); }
+#else
 float macia(sampler2DShadow t, vec3 s, float r){ float a=0.; for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) a+=texture(t,vec3(s.xy+vec2(i,j)*r,s.z)); return a/9.; }
+#endif
 float sombra1(vec3 w){ // uma leitura só, para os raios de sol
   vec3 q=(uSN*vec4(w,1.)).xyz*.5+.5; if(max(abs(q.x-.5),abs(q.y-.5))<.47&&q.z>0.&&q.z<1.) return texture(uShN,vec3(q.xy,q.z-.0004));
   vec3 s=(uSM*vec4(w,1.)).xyz*.5+.5; return max(abs(s.x-.5),abs(s.y-.5))<.5?texture(uShadow,vec3(s.xy,s.z-.0012)):1.;
@@ -176,6 +180,11 @@ void main(){ vec3 V=normalize(vW-uEye); float sh=shadowAt(vW)*cloudSh(vW.xz), b=
 
 // Ultra: oclusão ambiente (alfa) e raios de sol que atravessam a poeira (cor), em meia resolução
 SH.auxF = SH.common + `
+#ifdef CEL
+const int NA=8, N=14;
+#else
+const int NA=14, N=28;
+#endif
 in vec2 vU; out vec4 o; uniform highp sampler2D uD; uniform vec3 uF,uR,uU; uniform vec2 uTan; uniform float uFeixe;
 float zl(vec2 u){ float d=textureLod(uD,u,0.).r*2.-1.; return 2.*.06*900./(900.06-d*899.94); }
 vec3 raio(vec2 u){ vec2 n=u*2.-1.; return uF+uR*n.x*uTan.x+uU*n.y*uTan.y; }
@@ -183,10 +192,10 @@ void main(){
   float z=zl(vU), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 rd=raio(vU), p=rd*z; float ao=1.;
   if(z<70.){ vec2 e=1.5/vec2(textureSize(uD,0)); vec3 px=raio(vU+vec2(e.x,0.))*zl(vU+vec2(e.x,0.))-p, nx=p-raio(vU-vec2(e.x,0.))*zl(vU-vec2(e.x,0.)), py=raio(vU+vec2(0.,e.y))*zl(vU+vec2(0.,e.y))-p, ny=p-raio(vU-vec2(0.,e.y))*zl(vU-vec2(0.,e.y));
     vec3 n=normalize(cross(dot(px,px)<dot(nx,nx)?px:nx,dot(py,py)<dot(ny,ny)?py:ny)); float R=.75, a=0.; vec2 k=min(R/(z*uTan)*.5,vec2(.12));
-    for(int i=0;i<14;i++){ float f=(float(i)+.5+j*.5)/14.5, t=float(i)*2.39996+j*6.2832; vec2 u=vU+vec2(cos(t),sin(t))*k*f; vec3 v=raio(u)*zl(u)-p; float l=dot(v,v); a+=max(dot(v,n)-.03-z*.0015,0.)/(l+.03)*smoothstep(R*R*2.,R*R*.3,l); }
-    ao=mix(clamp(1.-a*.17,.32,1.),1.,smoothstep(35.,70.,z)); }
+    for(int i=0;i<NA;i++){ float f=(float(i)+.5+j*.5)/(float(NA)+.5), t=float(i)*2.39996+j*6.2832; vec2 u=vU+vec2(cos(t),sin(t))*k*f; vec3 v=raio(u)*zl(u)-p; float l=dot(v,v); a+=max(dot(v,n)-.03-z*.0015,0.)/(l+.03)*smoothstep(R*R*2.,R*R*.3,l); }
+    ao=mix(clamp(1.-a*2.38/float(NA),.32,1.),1.,smoothstep(35.,70.,z)); }
   ao=mix(1.,ao,exp(-pow(z*length(rd)*uFogD,1.35)*1.5)); // a neblina cobre a oclusão junto com o objeto
-  float L=length(rd), fim=min(z*L,75.); vec3 d=rd/L; float c=max(dot(d,uSun),0.), s=0.; const int N=28;
+  float L=length(rd), fim=min(z*L,75.); vec3 d=rd/L; float c=max(dot(d,uSun),0.), s=0.;
   for(int i=0;i<N;i++){ float t=(float(i)+j)/float(N); t*=t; vec3 w=uEye+d*fim*t; s+=sombra1(w)*cloudSh(w.xz-uSun.xz/max(uSun.y,.1)*w.y)*exp(-max(w.y-uEye.y,0.)*.05)*2.*(float(i)+j)/float(N); }
   s*=fim/float(N); o=vec4(uSunC*s*uFeixe*(.02+pow(c,5.)*.30+pow(c,28.)*.65),ao);
 }`;

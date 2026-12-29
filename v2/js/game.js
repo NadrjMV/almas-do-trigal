@@ -39,7 +39,7 @@ const NOS = [
 const NO = Object.fromEntries(NOS.map(n => [n.id, n]));
 
 // ---------- estado ----------
-let G = { souls: 0, total: 0, season: 0, ciclo: 0, lv: {}, sem: 0, raiz: {}, papeis: [], time: 0, cut: 0, seen: {}, opt: { m: .8, f: .8, giro: 1, qual: 'auto' }, st: { ouro: 0, campos: 0, reacao: 0 }, campo: {}, diario: [], foice: 0, fim: 0, clima: 0, achados: {}, rota: null };
+let G = { souls: 0, total: 0, season: 0, ciclo: 0, lv: {}, sem: 0, raiz: {}, papeis: [], time: 0, cut: 0, seen: {}, opt: { m: .8, f: .8, giro: 1, qual: 'auto', fps: 1 }, st: { ouro: 0, campos: 0, reacao: 0 }, campo: {}, diario: [], foice: 0, fim: 0, clima: 0, achados: {}, rota: null };
 const CARO = 2; // as melhorias encarecem por ano no mesmo passo em que as almas dobram
 // do ano 2 em diante os últimos níveis pesam mais, para o campo durar: [preço geral, aumento por nível]
 const PESOS = [[1, 1], [2.2, 1.17], [3.6, 1.18], [6, 1.19]], peso = () => PESOS[Math.min(G.ciclo, 3)];
@@ -356,11 +356,16 @@ function render(dt) {
 }
 let ultraFalhou = () => { }, meio = false;
 // ---------- ritmo: média de blocos de 120 quadros jogados; o que acontece ao abrir e fechar menus não conta ----------
-let media = 0, soma = 0, nq = 0, pula = 10, bons = 0, folga = 1200, subiu = false, partida = null, teto = 0;
-function zeraRitmo() { media = soma = nq = bons = teto = 0; pula = 10; folga = 1200; subiu = false; partida = null; }
+let media = 0, soma = 0, nq = 0, pula = 10, bons = 0, folga = 1200, subiu = false, partida = null, teto = 0, bom = 9;
+function zeraRitmo() { media = soma = nq = bons = teto = 0; pula = 10; folga = 1200; subiu = false; partida = null; bom = 9; }
 function medir(raw) {
   if (mode !== 'jogo') { pula = 10; return; } if (pula > 0) { pula--; return; } if (raw > .2) return;
-  soma += raw; if (++nq < 120) return; media = soma / nq; soma = nq = 0; if (G.opt.qual === 'auto' || G.opt.qual === '3') regula();
+  soma += raw; if (++nq < 120) return; media = soma / nq; soma = nq = 0; bom = Math.min(bom, media); if (G.opt.qual === 'auto' || G.opt.qual === '3') regula();
+}
+let quadros = 0, desde = 0;
+function contador(ts) { // quadros do último segundo, debaixo do progresso
+  if (mode !== 'jogo' || !G.opt.fps) { desde = 0; return; } if (!desde) { desde = ts; quadros = 0; return; } quadros++; if (ts - desde < 1000) return;
+  $('fps').textContent = `${Math.round(quadros * 1000 / (ts - desde))} fps, nitidez ${Math.round(R.scale * 100)}%`; desde = ts; quadros = 0;
 }
 function menos() { // um degrau mais leve; falso quando já está no mais leve
   if (R.q > 2 || R.q < 2) { const p = R.q > 2 ? .12 : .14; if (R.scale > .65) { R.scale = Math.max(.64, R.scale - p); return true; } } // o Ultra só abre mão de resolução
@@ -369,14 +374,14 @@ function menos() { // um degrau mais leve; falso quando já está no mais leve
 function regula() {
   const lim = R.q > 2 ? .0185 : .0235; if (teto) { if (media > lim && media < teto * 1.25) return; teto = 0; }
   if (media > lim) { bons = 0; if (subiu) { subiu = false; folga = Math.min(folga * 2, 20000); } partida ||= { m: media, q: R.q, s: R.scale }; if (menos() || partida.fim) return; partida.fim = true;
-    if (media > partida.m * .9) { R.quality(partida.q); R.scale = partida.s; teto = partida.m; partida = null; } } // aliviar não adiantou: quem limita é o aparelho (economia de energia, por exemplo). Devolve a nitidez
+    if (media > partida.m * .9 && bom > lim) { R.quality(partida.q); R.scale = partida.s; teto = partida.m; partida = null; } } // aliviar não adiantou: quem limita é o aparelho (economia de energia, por exemplo). Devolve a nitidez, a não ser que ele já tenha rodado liso nesta sessão
   else { partida = null; bons += 120; if (bons >= folga && R.scale < .99 && media < .0172) { R.scale = Math.min(1, R.scale + (R.q > 2 ? .12 : .14)); bons = 0; subiu = true; } } // sobrou folga: sobe um degrau; se pesar outra vez, espera o dobro
 }
 function loop(ts) {
   requestAnimationFrame(loop); if ((mode === 'arvore' || mode === 'ajustes' || mode === 'papel') && (meio = !meio)) return; // atrás de um menu escurecido, metade dos quadros basta
   const raw = (ts - last) / 1000; last = ts; const dt = Math.min(.05, Math.max(.001, raw)); if (busy) return; step(dt); render(dt); if (R.ruim && R.q === 3) ultraFalhou(); if (mode === 'jogo' && !foto && !G.campo.foto && now - growAt > 7 && alive > planted * .5) retrato();
   if ((uiT -= dt) < 0) { uiT = .1; hud(); }
-  medir(raw);
+  medir(raw); contador(ts);
 }
 
 // ---------- interface ----------
@@ -544,6 +549,7 @@ function wire() {
     const v = G.opt.qual; R.scale = 1; zeraRitmo(); if (v === '3') sinal(1); const n = R.quality(v === 'auto' ? (fone ? 1 : 2) : +v); if (v === '3') { clearTimeout(espera); if (n === 3) espera = setTimeout(() => sinal(0), fone ? 20000 : 5000); else cai(); }
     if (R.ceuMudou) R.skyNow(raf); };
   let caiu = false; try { caiu = !!localStorage.getItem(MARCA); } catch { /* sem armazenamento */ } if (caiu && o.qual === '3') { o.qual = '2'; aviso('O Ultra não terminou de abrir da última vez, então o jogo voltou ao Alto.'); } sinal(0);
+  const vf = () => { $('fps').hidden = !o.fps; }; $('v-fps').checked = !!o.fps; vf(); $('v-fps').addEventListener('change', () => { G.opt.fps = o.fps = $('v-fps').checked ? 1 : 0; vf(); save(); });
   $('v-qual').value = o.qual; $('v-qual').addEventListener('change', async () => { G.opt.qual = $('v-qual').value; aviso(G.opt.qual === '3' ? 'Preparando o Ultra' : ''); await raf(); await raf(); aviso(''); ql(); save(); }); ql();
   on('b-jogar', () => { Snd.setVol(G.opt.m, G.opt.f); Snd.start(G.season); $('capa').classList.add('sai'); setTimeout(() => { $('capa').hidden = true; }, 1400); if (!alive && G.season === CAPS.length - 1 && !G.fim && !G.pago) { ending = now || .01; adeus = 1; show('jogo'); } else if (!alive && falta()) { show('jogo'); rebrota(); } else if (!alive && pend() && !G.pago) { ending = now || .01; show('jogo'); } else if (!alive) { mode = 'jogo'; finish(); } else { show('jogo'); setTimeout(abertura, 1500); } });
   atualizador();

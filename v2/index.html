@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="a1f2d8f4d7" data-quando="29/12 às 12:04">
+<html lang="pt-BR" data-versao="90e1ec020f" data-quando="29/12 às 12:13">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Almas do Trigal II</title>
 <meta name="claude:search" content="Jogo 3D calmo em primeira pessoa: um ceifador caminha por um trigal dourado, ceifa espigas e recolhe almas para uma árvore de melhorias. Pôr do sol, celeiro e moinho, trilha sonora de valsa gerada na hora. Cinco capítulos com campos de formas diferentes, ratos, papéis escondidos, mapa, um banco para descansar e melhorias permanentes. Jogo incremental relaxante, em português.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Almendra:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=a1f2d8f4d7">
+<link rel="stylesheet" href="style.css?v=90e1ec020f">
 </head>
 <body>
 <canvas id="cena" aria-label="Campo de trigo"></canvas>
@@ -16,6 +16,7 @@
     <p id="almas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c2 4 6 6 6 11a6 6 0 0 1-3 5c1 2 0 3-2 4 .5-2-1-2.5-2-3.5C7 18 6 16 6 13.5 6 9 10.5 7 12 2z"/></svg><b id="n-almas">0</b></p>
     <div id="barra" role="progressbar" aria-label="Campo ceifado"><i></i></div>
     <p id="campo"></p>
+    <p id="fps" aria-hidden="true"></p>
   </div>
   <div id="botoes">
     <button id="b-arvore" type="button">Melhorias <kbd>Tab</kbd><em id="dispo" hidden></em></button>
@@ -51,6 +52,7 @@
     <label for="v-efeitos">Efeitos e vento</label><input id="v-efeitos" type="range" min="0" max="1" step=".05">
     <label for="v-giro">Velocidade do olhar</label><input id="v-giro" type="range" min=".4" max="1.8" step=".1">
     <label for="v-qual">Gráficos</label><select id="v-qual"><option value="auto">Automático</option><option value="3">Ultra (placa de vídeo forte)</option><option value="2">Alto</option><option value="1">Médio</option><option value="0">Baixo</option></select><p id="m-qual" role="status" hidden></p>
+    <label class="marca"><input id="v-fps" type="checkbox"> Mostrar quadros por segundo</label>
     <p class="teclas toque">Segure o dedo no campo para ceifar e arraste para olhar. Ande com o círculo à esquerda.</p>
     <p class="teclas mouse">Segure o botão do mouse para ceifar. Ande com W A S D e olhe em volta com o mouse. Esc solta o mouse e abre este menu. Tab abre as melhorias, F senta no banco, M esconde o mapa, P abre o modo foto.</p>
     <div class="linha"><button id="b-foto" type="button">Modo foto</button><button id="b-tela" type="button">Tela cheia</button><button id="b-zerar" type="button">Recomeçar do zero</button><button id="f-ajustes" type="button" class="forte">Continuar</button></div>
@@ -76,9 +78,9 @@
   <p id="capa-erro" role="alert" hidden></p>
 </section>
 
-<script src="js/shaders.js?v=a1f2d8f4d7"></script>
-<script src="js/audio.js?v=a1f2d8f4d7"></script>
-<script src="js/render.js?v=a1f2d8f4d7"></script>
-<script src="js/game.js?v=a1f2d8f4d7"></script>
+<script src="js/shaders.js?v=90e1ec020f"></script>
+<script src="js/audio.js?v=90e1ec020f"></script>
+<script src="js/render.js?v=90e1ec020f"></script>
+<script src="js/game.js?v=90e1ec020f"></script>
 </body>
 </html>

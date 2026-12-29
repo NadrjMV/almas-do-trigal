@@ -43,7 +43,7 @@ const CELL = .35, CH = 16, CN = 20, W = CH * CN, HALF = W * CELL / 2, TOTAL = W 
 const BARN = { x: 13, z: -26, r: 8.2 }, MILL = { x: -25, z: -33, r: 5 }, BANCO = { x: -14, z: 31, r: 3.4 };
 
 const R = (() => {
-  let gl, cv, P = {}, T = {}, FB = {}, B = {}, hdr = true, hdr11 = true, prova = 0, ruim = false, aniso, pal, scale = 1, samples = 4, q = 2;
+  let gl, cv, P = {}, T = {}, FB = {}, B = {}, hdr = true, hdr11 = true, sn = M.tr(0, 0, 0), prova = 0, ruim = false, aniso, pal, scale = 1, samples = 4, q = 2;
   const iA = new Float32Array(TOTAL * 4), iS = new Float32Array(TOTAL * 2), field = new Uint8Array(TOTAL * 4), chunkAlive = new Uint16Array(CN * CN), dirty = new Set(), pk = new Float32Array(TOTAL * 6), cont = new Uint16Array(CN * CN * 4), espera = new Map(); let fieldDirty = true, pkFlor = 0;
   const vol = { prog: 0, strip: 0, cur: 0, ct: 0, mix: 0, ready: 0 }; const STR = 128;
   const PMAX = 3200, pd = new Float32Array(PMAX * 9), bd = new Float32Array(64 * 8), rd = new Float32Array(64 * 8);
@@ -266,7 +266,7 @@ const R = (() => {
       for (let j = 0; j < q; j++) { let u = r(), w = r(); if (u + w > 1) { u = 1 - u; w = 1 - w; } const up = r() * (perto ? .26 : .2), c = [0, 1, 2].map(k => P0[k] + A[k] * u + B2[k] * w + n[k] * up), t = V.norm(V.cross(n, [r() - .5, r() - .5, r() - .5])), b = V.norm(V.cross(n, t).map((x, k) => x + n[k] * (r() * 1.4 - .5))), s = s0 * (.6 + r() * .8), m = V.norm(n.map(x => x + (r() - .5) * .5)), f = .72 + r() * .62, col = [d[i + 6] * f * (1 + r() * .22), d[i + 7] * f, d[i + 8] * f * .9], a = c.map((x, k) => x - b[k] * s), e = c.map((x, k) => x + b[k] * s), g = c.map((x, k) => x + t[k] * s * .45), h = c.map((x, k) => x - t[k] * s * .45); for (const p of [a, g, e, a, e, h]) o.push(p[0], p[1], p[2], m[0], m[1], m[2], col[0], col[1], col[2], 3.25); } } return o;
   }
   function montaUltra() {
-    const U = '#define ULTRA\n', nomes = [['wheat', SH.wheatV, SH.wheatF], ['ground', SH.groundV, SH.groundF], ['mesh', SH.meshV, SH.meshF], ['grass', SH.grassV, SH.grassF], ['aux', SH.quadV, SH.auxF]]; for (const [n, v, f] of nomes) prog(n + 'U', v, f, U); prog('trigoZ', SH.wheatV, SH.depthF, '#define DEPTH\n'); prog('blur', SH.quadV, SH.blurF); prog('copy', SH.quadV, SH.copyF); for (const n of [...nomes.map(x => x[0] + 'U'), 'trigoZ', 'blur', 'copy']) finishProg(P[n]);
+    const U = '#define ULTRA\n' + (FONE ? '#define CEL\n' : ''), nomes = [['wheat', SH.wheatV, SH.wheatF], ['ground', SH.groundV, SH.groundF], ['mesh', SH.meshV, SH.meshF], ['grass', SH.grassV, SH.grassF], ['aux', SH.quadV, SH.auxF]]; for (const [n, v, f] of nomes) prog(n + 'U', v, f, U); prog('trigoZ', SH.wheatV, SH.depthF, '#define DEPTH\n'); prog('blur', SH.quadV, SH.blurF); prog('copy', SH.quadV, SH.copyF); for (const n of [...nomes.map(x => x[0] + 'U'), 'trigoZ', 'blur', 'copy']) finishProg(P[n]);
     B.folhas = quadras(folhas()); B.wheatU = trigoVao(wheatGeo(0, true));
     { const a = gl.createVertexArray(); gl.bindVertexArray(a); attr(0, buf(new Float32Array([-1, 0, 1, 0, -.8, .4, .8, .4, -.5, .75, .5, .75, 0, 1, /* de longe */ -1, 0, 1, 0, -.68, .56, .68, .56, 0, 1])), 2); B.grass = a; } gl.bindVertexArray(null); const er = gl.getError(); if (er) throw new Error('gl ' + er);
   }
@@ -314,9 +314,9 @@ const R = (() => {
     const sl = pal.sun, sr = V.norm(V.cross([0, 1, 0], sl)).map(x => x), su = V.cross(sl, sr); const UL = ultra(), sombraJa = fr < 4 || !sm || fr % (q ? 3 : 4) === 1, sc = [sl[0] * 150, sl[1] * 150, sl[2] * 150]; if (sombraJa) sm = M.mul(M.ortho(88, 1, 330), M.view(sc, sr.map(x => -x), su, sl.map(x => -x)));
     const mill = M.mul(M.mul(M.tr(MILL.x, hgt(MILL.x, MILL.z), MILL.z), M.ry(.55)), M.mul(M.tr(0, 8, 2.95), M.rz(t * .32))), I = M.tr(0, 0, 0);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
-    let sn = I; if (sombraJa) { // o mapa grande só muda com o sol e as pás: um quadro a cada três basta
+    if (sombraJa) { // o mapa grande só muda com o sol e as pás: um quadro a cada três basta
       gl.bindFramebuffer(gl.FRAMEBUFFER, FB.sh); gl.viewport(0, 0, T.shz, T.shz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); use('depth', { uSM: sm, uM: I }); gl.bindVertexArray(B.scene.a); gl.drawArrays(gl.TRIANGLES, 0, B.scene.n); use('depth', { uSM: sm, uM: mill }); gl.bindVertexArray(B.sails.a); gl.drawArrays(gl.TRIANGLES, 0, B.sails.n); if (UL) { use('depth', { uSM: sm, uM: I }); gl.bindVertexArray(B.folhas.a); gl.drawArrays(gl.TRIANGLES, 0, B.folhas.n); } gl.enable(gl.CULL_FACE); }
-    if (UL) { // sombra de perto, com cada espiga; o centro anda de texel em texel para não tremer
+    if (UL && (!FONE || fr % 2 || fr < 4)) { // sombra de perto, com cada espiga (no celular, um quadro sim, outro não); o centro anda de texel em texel para não tremer
       const H = 21, tx = 2 * H / T.snz, c0 = [s.eye[0] + cam.f[0] * 12, hgt(s.eye[0], s.eye[2]), s.eye[2] + cam.f[2] * 12], a = Math.round(V.dot(c0, sr) / tx) * tx, b = Math.round(V.dot(c0, su) / tx) * tx, z = V.dot(c0, sl), C = [0, 1, 2].map(i => sr[i] * a + su[i] * b + sl[i] * (z + 70)); sn = M.mul(M.ortho(H, 1, 140), M.view(C, sr.map(x => -x), su, sl.map(x => -x)));
       gl.bindFramebuffer(gl.FRAMEBUFFER, FB.sn); gl.viewport(0, 0, T.snz, T.snz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); const ps = planos(sn), so = Math.min(12, 1.5 * Math.hypot(sl[0], sl[2]) / Math.max(sl[1], .05)); use('depth', { uSM: sn, uM: I }); partes(B.scene, ps); partes(B.folhas, ps); for (const [g, m] of [[B.sails, mill], ...s.papers.map(m => [B.paper, m]), ...s.objs.map(([k, m]) => [B.obj[k], m || I])]) { use('depth', { uSM: sn, uM: m }); gl.bindVertexArray(g.a); gl.drawArrays(gl.TRIANGLES, 0, g.n); }
       use('trigoZ', { uVP: sn, uEye: cam.e, uT: t, uAim: s.aim, uGrow: s.grow, uFlor: s.flor, uRaj: s.raj, uFar: 0 }); gl.bindBuffer(gl.ARRAY_BUFFER, B.pk); let va = null; // fica o bloco cuja sombra cai no que se vê, mesmo com o trigo fora da tela
@@ -367,7 +367,7 @@ const R = (() => {
     setPal(p) { pal = p; }, get pal() { return pal; }, get size() { return [RW, RH]; },
     get scale() { return scale; }, set scale(v) { scale = v; }, get q() { return q; }, get ruim() { return ruim; }, quality(n) { // 0 baixo, 1 médio, 2 alto, 3 ultra; devolve o nível que de fato ficou
       if (n === 3 && !pronto) { if (!hdr) n = 2; else try { montaUltra(); pronto = true; } catch (e) { console.warn('Ultra indisponível:', e.message); n = 2; } }
-      q = n; samples = [0, 2, 4, 4][n]; const z = Math.min([1024, 2048, 2048, FONE ? 2048 : 4096][n], gl.getParameter(gl.MAX_TEXTURE_SIZE)); if (T.shz !== z) sombra('sh', z); if (n === 3) { if (!T.sn) sombra('sn', FONE ? 2048 : 4096); for (let i = 0; i < 9 && gl.getError(); i++); prova = 3; ruim = false; } else if (T.sn) { gl.deleteTexture(T.sn); gl.deleteFramebuffer(FB.sn); T.sn = FB.sn = null; }
+      q = n; samples = [0, 2, 4, FONE ? 2 : 4][n]; const z = Math.min([1024, 2048, 2048, FONE ? 2048 : 4096][n], gl.getParameter(gl.MAX_TEXTURE_SIZE)); if (T.shz !== z) sombra('sh', z); if (n === 3) { if (!T.sn) sombra('sn', FONE ? 2048 : 4096); for (let i = 0; i < 9 && gl.getError(); i++); prova = 3; ruim = false; } else if (T.sn) { gl.deleteTexture(T.sn); gl.deleteFramebuffer(FB.sn); T.sn = FB.sn = null; }
       return n; }, get ceuMudou() { return T.sz[vol.cur][0] !== ceuT()[0]; },
     markAll() { for (let i = 0; i < CN * CN; i++) dirty.add(i); fieldDirty = true; }, read() { const p = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return gl.getError(); }
   };

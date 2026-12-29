@@ -73,6 +73,10 @@ const casos = {
     J.roda("for (let k = 0; k < 40; k++) { show('ajustes'); roda(20, 16.6); show('jogo'); loop(T0 += 180); roda(14, 16.6); }"); assert(Math.abs(J.roda('media') - m) < .0005, 'a medida andou'); assert.strictEqual(J.roda('R.scale'), 1);
     J.roda("globalThis.pesa = n => { for (let i = 0; i < n; i++) loop(T0 += 12 + 24 * R.scale ** 2 * (R.q + 1) / 3); }; pesa(5000)"); assert(J.roda('media') < .0235, 'peso de verdade não foi aliviado');
   },
+  async 'gráficos: quem já rodou liso não volta à resolução cheia quando esquenta'() {
+    const J = await abrir(); J.roda("sow(null); show('jogo'); G.opt.qual = 'auto'; zeraRitmo(); step = render = hud = retrato = () => {}; globalThis.T0 = 0; globalThis.roda = (n, ms) => { for (let i = 0; i < n; i++) loop(T0 += ms); }; R.quality(2); R.scale = 1; roda(600, 16.6); roda(4000, 36)"); assert(J.roda('R.scale') < .7); assert(J.roda('R.q') < 2);
+    J.roda("roda(200, 25)"); assert(/^40 fps, nitidez \d+%$/.test(J.el('fps').textContent), J.el('fps').textContent);
+  },
   'versão: o carimbo acompanha os arquivos, senão o celular não saberia que há novidade'() {
     const { calcula } = require('./versao.js'), d = path.join(__dirname, '..', 'v2'), v = calcula(), html = fs.readFileSync(d + '/index.html', 'utf8'); assert.strictEqual(JSON.parse(fs.readFileSync(d + '/versao.json', 'utf8')).v, v, 'rode node testes/versao.js antes de publicar'); assert(html.includes(`data-versao="${v}"`)); assert.strictEqual((html.match(new RegExp('\\?v=' + v + '"', 'g')) || []).length, 5);
   },
