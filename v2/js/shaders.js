@@ -17,11 +17,22 @@ float cloudSh(vec2 p){
   float n=sin(p.x*1.7+sin(p.y*1.3))*cos(p.y*1.9+sin(p.x*.8)*1.4)+.5*sin(p.x*3.1-p.y*2.3);
   return mix(.5,1.,smoothstep(-.75,.25,n));
 }
+#ifdef ULTRA
+// Ultra: mapa de perto (com o trigo dentro) por cima do mapa do cenário, os dois com borda macia
+uniform mat4 uSN; uniform sampler2DShadow uShN;
+float macia(sampler2DShadow t, vec3 s, float r){ float a=0.; for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) a+=texture(t,vec3(s.xy+vec2(i,j)*r,s.z)); return a/9.; }
+float shadowAt(vec3 w){
+  vec3 s=(uSM*vec4(w,1.)).xyz*.5+.5, q=(uSN*vec4(w,1.)).xyz*.5+.5; float k=smoothstep(.5,.44,max(abs(q.x-.5),abs(q.y-.5)))*step(0.,q.z)*step(q.z,1.), a=1.;
+  if(k<1.&&all(greaterThan(s,vec3(0.)))&&all(lessThan(s,vec3(1.)))) a=macia(uShadow,vec3(s.xy,s.z-.0012),.00030);
+  return k>0.?mix(a,macia(uShN,vec3(q.xy,q.z-.0004),.00042),k):a;
+}
+#else
 float shadowAt(vec3 w){
   vec3 s=(uSM*vec4(w,1.)).xyz*.5+.5;
   if(any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.)))) return 1.;
   return texture(uShadow,vec3(s.xy,s.z-.0025));
 }
+#endif
 vec3 fogged(vec3 c, vec3 w){
   vec3 v=w-uEye; float d=length(v); v/=d;
   float f=1.-exp(-pow(d*uFogD,1.35));
@@ -35,6 +46,14 @@ layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2)
 layout(location=3) in vec4 iA; layout(location=4) in vec2 iS;
 uniform vec4 uAim, uCanto; uniform float uGold, uGrow, uFar, uFlor, uRaj; uniform vec3 uW1,uW2,uW3,uStem,uGr,uSoil;
 out vec3 vC; out vec3 vN; out vec3 vW; out vec3 vK;
+#ifdef ULTRA
+out vec3 vC0;
+#endif
+vec3 ilu(vec3 c0,float sh,float k,float ao,vec3 amb,float ny,float rot,float toco,float rs){ // cor final para uma quantidade de sol
+  vec3 lit=uSunC*sh*k, c=c0*(lit+amb)*ao, ink=vec3(.030,.018,.030)*(1.+2.*max(ny,0.)), mid=uW1*vec3(.62,.22,.30)*(lit*.5+amb)*ao;
+  c=mix(mix(c,mid,smoothstep(0.,.35,rot)),ink*(lit+amb)*1.6,smoothstep(.3,1.,rot));
+  return mix(c,uSoil*rs*(uSunC*sh*.55+uAmb),toco*.92);
+}
 void main(){
   float rnd=iA.z, h=iA.w, dead=iS.y, age=dead>.5?max(0.,uT-iS.x):0.;
   bool grass=dead>2.5; if(grass){dead=0.;age=0.;} bool alive=dead<.5||age<=0.;
@@ -80,6 +99,9 @@ void main(){
     glow=smoothstep(.25,.75,age)*(1.-smoothstep(.95,1.4,age)); // apaga junto com a espiga, senão a ponta do toco cintila
   }
   vec3 w=vec3(iA.x,hgt(iA.xy)-.02,iA.y)+o;
+#ifdef DEPTH
+  vC=vec3(0.); vN=n; vW=w; vK=vec3(0.); gl_Position=uVP*vec4(w,1.);
+#else
   float v=aM.y, hy=clamp(o.y/max(h,.01),0.,1.1);
   vec3 col=part>1.5? mix(uW1,mix(uW2,uW3,v*v),smoothstep(0.,.75,v)) : mix(uStem*.55,uStem,v);
   if(part<.5) col=mix(col,uW2*.8,smoothstep(.45,1.,v));
@@ -88,19 +110,19 @@ void main(){
   if(grass) col=mix(uGr*.5,uGr*1.35,v);
   col*=.86+.28*fract(rnd*17.3);
   col=mix(col,col*vec3(1.08,.86,.72),fract(rnd*7.7)*.5);
+#ifdef ULTRA
+  float sh=cloudSh(iA.xy);
+#else
   float sh=min(shadowAt(w+vec3(0.,.3,0.)),1.)*cloudSh(iA.xy);
+#endif
   float ao=mix(.26,1.,smoothstep(.12,.85,hy));
   if(flor) ao=.9;
   vec3 V=normalize(w-uEye);
   float nl2=max(dot(n,uSun)*.62+.38,0.);
   float back=pow(max(dot(V,uSun),0.),4.);
   float wave=.9+.16*g1;
-  vec3 lit=uSunC*sh*(nl2*.72+back*(part>1.5?.62:.35))*wave;
+  float k0=(nl2*.72+back*(part>1.5?.62:.35))*wave;
   vec3 amb=uAmb*(.62+.38*n.y);
-  col*=(lit+amb)*ao;
-  vec3 ink=vec3(.030,.018,.030)*(1.+2.*max(n.y,0.));
-  vec3 mid=uW1*vec3(.62,.22,.30)*(lit*.5+amb)*ao;
-  col=mix(mix(col,mid,smoothstep(0.,.35,rot)),ink*(lit+amb)*1.6,smoothstep(.3,1.,rot));
   vec3 em=vec3(0.);
   if(alive&&!flor&&part>1.5){
     float ins=smoothstep(uAim.z,uAim.z*.72,distance(iA.xy,uAim.xy))*uAim.w;
@@ -110,14 +132,67 @@ void main(){
     else if(rnd<uGold) em+=vec3(1.9,1.25,.35)*(.55+.35*sin(uT*2.4+rnd*9000.))*(.4+v);
   }
   if(!alive&&dead<1.5) em+=vec3(.20,.70,.60)*glow*.8*(.35+.65*v);
-  col=mix(col,uSoil*(.55+.35*fract(rnd*17.3))*(uSunC*sh*.55+uAmb),toco*.92);
   if(rot>0.) em+=vec3(.20,.045,.16)*rot*(1.-rot)*1.3;
-  vC=col+em; vN=n; vW=w; vK=vec3(part,v,0.);
+  float rs=.55+.35*fract(rnd*17.3); vC=ilu(col,sh,k0,ao,amb,n.y,rot,toco,rs)+em; vN=n; vW=w; vK=vec3(part,v,sh*(1.-rot)*(1.-toco));
+#ifdef ULTRA
+  vC0=ilu(col,0.,k0,ao,amb*1.12,n.y,rot,toco,rs)+em;
+#endif
   gl_Position=uVP*vec4(w,1.);
+#endif
 }`;
 SH.wheatF = SH.common + `
 in vec3 vC; in vec3 vN; in vec3 vW; in vec3 vK; out vec4 o;
-void main(){ o=vec4(max(fogged(vC,vW),0.),1.); }`;
+
+#ifdef ULTRA
+in vec3 vC0;
+void main(){ vec3 n=normalize(vN), V=normalize(uEye-vW); float sh=shadowAt(vW+n*.012), s=pow(max(dot(n,normalize(V+uSun)),0.),22.)*step(1.5,vK.x);
+  o=vec4(max(fogged(mix(vC0,vC*1.10,mix(.16,1.,sh))+uSunC*s*.10*sh*vK.z,vW),0.),1.); }
+#else
+void main(){ o=vec4(max(fogged(vC,vW),0.),1.); }
+#endif
+`;
+
+// grama em 3D (só no Ultra): uma grade de folhas que acompanha a câmera
+SH.grassV = SH.common + `
+layout(location=0) in vec2 aP; uniform sampler2D uField, uNoise; uniform vec3 uG1,uG2,uF; uniform float uHalf,uRaj; out vec3 vA; out vec3 vW; out vec2 vK;
+float h1(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+void main(){
+  const int N=400; const float S=.115; vec2 c=floor(uEye.xz/S)+vec2(gl_InstanceID%N,gl_InstanceID/N)-float(N/2); vec2 m=mod(c,4096.); float a=h1(m), b=h1(m+17.3), e=h1(m+41.7);
+  vec2 p=(c+vec2(a,b))*S, d=p-uEye.xz; float r=length(d); vec2 q=abs(p)-uHalf; bool dentro=max(q.x,q.y)<.25;
+  float big=textureLod(uNoise,p*.021,0.).r, med=textureLod(uNoise,p*.13,0.).r, lim=float(N/2)*S;
+  if(r>lim||(r>1.5&&dot(d/r,normalize(uF.xz+1e-4))<.1)||(dentro&&textureLod(uField,p/(uHalf*2.)+.5,0.).b<.62)){ gl_Position=vec4(2.,2.,2.,0.); return; }
+  float h=(.10+.17*e+.20*smoothstep(.45,.8,med))*smoothstep(lim,lim*.55,r), v=aP.y, an=a*6.2832; vec2 s=vec2(cos(an),sin(an)), l=vec2(-s.y,s.x);
+  float g=sin(dot(p,vec2(.19,.11))-uT*1.25+sin(p.y*.13)*1.5), k=v*v*h*(.35+.5*b); vec2 o=l*k+vec2(.86,.5)*v*v*h*(.22+.30*g+.8*uRaj);
+  vec3 w=vec3(p.x+s.x*aP.x*(.006+.006*e+r*.0005)+o.x,hgt(p)-.01+v*h*(1.-.25*b),p.y+s.y*aP.x*(.006+.006*e+r*.0005)+o.y);
+  vA=mix(uG1,uG2,smoothstep(.25,.75,big*.65+med*.35))*(.55+.75*v)*(.82+.4*e); vA=mix(vA,vA*vec3(1.45,1.12,.55),step(.86,b)*v); vW=w; vK=vec2(v,.35+.65*v); gl_Position=uVP*vec4(w,1.);
+}`;
+SH.grassF = SH.common + `
+in vec3 vA; in vec3 vW; in vec2 vK; out vec4 o; uniform vec4 uAim;
+void main(){ vec3 V=normalize(vW-uEye); float sh=shadowAt(vW)*cloudSh(vW.xz), b=pow(max(dot(V,uSun),0.),3.); vec3 c=vA*(uSunC*sh*(max(uSun.y,0.)*1.25+.12+b*.55*vK.x)+uAmb*.95)*vK.y; c+=vec3(.35,.95,.85)*uAim.w*.22*smoothstep(.09,.0,abs(distance(vW.xz,uAim.xy)-uAim.z)); o=vec4(fogged(c,vW),1.); }`;
+
+// Ultra: oclusão ambiente (alfa) e raios de sol que atravessam a poeira (cor), em meia resolução
+SH.auxF = SH.common + `
+in vec2 vU; out vec4 o; uniform highp sampler2D uD; uniform vec3 uF,uR,uU; uniform vec2 uTan; uniform float uFeixe;
+float zl(vec2 u){ float d=textureLod(uD,u,0.).r*2.-1.; return 2.*.06*900./(900.06-d*899.94); }
+vec3 raio(vec2 u){ vec2 n=u*2.-1.; return uF+uR*n.x*uTan.x+uU*n.y*uTan.y; }
+void main(){
+  float z=zl(vU), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 rd=raio(vU), p=rd*z; float ao=1.;
+  if(z<70.){ vec2 e=1.5/vec2(textureSize(uD,0)); vec3 px=raio(vU+vec2(e.x,0.))*zl(vU+vec2(e.x,0.))-p, nx=p-raio(vU-vec2(e.x,0.))*zl(vU-vec2(e.x,0.)), py=raio(vU+vec2(0.,e.y))*zl(vU+vec2(0.,e.y))-p, ny=p-raio(vU-vec2(0.,e.y))*zl(vU-vec2(0.,e.y));
+    vec3 n=normalize(cross(dot(px,px)<dot(nx,nx)?px:nx,dot(py,py)<dot(ny,ny)?py:ny)); float R=.75, a=0.; vec2 k=min(R/(z*uTan)*.5,vec2(.12));
+    for(int i=0;i<14;i++){ float f=(float(i)+.5+j*.5)/14.5, t=float(i)*2.39996+j*6.2832; vec2 u=vU+vec2(cos(t),sin(t))*k*f; vec3 v=raio(u)*zl(u)-p; float l=dot(v,v); a+=max(dot(v,n)-.03-z*.0015,0.)/(l+.03)*smoothstep(R*R*2.,R*R*.3,l); }
+    ao=mix(clamp(1.-a*.17,.32,1.),1.,smoothstep(35.,70.,z)); }
+  ao=mix(1.,ao,exp(-pow(z*length(rd)*uFogD,1.35)*1.5)); // a neblina cobre a oclusão junto com o objeto
+  float L=length(rd), fim=min(z*L,75.); vec3 d=rd/L; float c=max(dot(d,uSun),0.), s=0.; const int N=28;
+  for(int i=0;i<N;i++){ float t=(float(i)+j)/float(N); t*=t; vec3 w=uEye+d*fim*t; s+=shadowAt(w)*cloudSh(w.xz-uSun.xz/max(uSun.y,.1)*w.y)*exp(-max(w.y-uEye.y,0.)*.05)*2.*(float(i)+j)/float(N); }
+  s*=fim/float(N); o=vec4(uSunC*s*uFeixe*(.02+pow(c,5.)*.30+pow(c,28.)*.65),ao);
+}`;
+SH.blurF = `#version 300 es
+precision highp float; in vec2 vU; out vec4 o; uniform sampler2D uS; uniform highp sampler2D uD; uniform vec2 uPx;
+float zl(vec2 u){ float d=textureLod(uD,u,0.).r*2.-1.; return 2.*.06*900./(900.06-d*899.94); }
+void main(){ float z=zl(vU), W=0.; vec4 a=vec4(0.); for(int i=-3;i<=3;i++){ vec2 u=vU+uPx*float(i); float g=exp(-float(i*i)*.12), k=g*exp(-abs(zl(u)-z)/(z*.04+.05)); vec4 t=textureLod(uS,u,0.); a+=vec4(t.rgb*max(k,g*.15),t.a*max(k,g*.02)); W+=max(k,g*.02); }
+  float G=0.; for(int i=-3;i<=3;i++){ vec2 u=vU+uPx*float(i); float g=exp(-float(i*i)*.12); G+=max(g*exp(-abs(zl(u)-z)/(z*.04+.05)),g*.15); } o=vec4(a.rgb/G,a.a/W); }`;
+SH.copyF = `#version 300 es
+precision highp float; in vec2 vU; out vec4 o; uniform sampler2D uS; void main(){ o=texture(uS,vU); }`;
 
 SH.groundV = SH.common + `
 layout(location=0) in vec2 aP; out vec3 vW;
@@ -128,6 +203,9 @@ uniform sampler2D uField, uNoise; uniform vec3 uSoil,uG1,uG2,uW2; uniform vec4 u
 void main(){
   vec2 p=vW.xz; float e=.35;
   vec3 n=normalize(vec3(hgt(p-vec2(e,0.))-hgt(p+vec2(e,0.)),2.*e,hgt(p-vec2(0.,e))-hgt(p+vec2(0.,e))));
+#ifdef ULTRA
+  { float D=distance(p,uEye.xz), k=smoothstep(26.,4.,D); vec2 g=vec2(texture(uNoise,p*.71+vec2(.012,0.)).r-texture(uNoise,p*.71-vec2(.012,0.)).r,texture(uNoise,p*.71+vec2(0.,.012)).r-texture(uNoise,p*.71-vec2(0.,.012)).r)+.6*vec2(texture(uNoise,p*2.3+vec2(.012,0.)).r-texture(uNoise,p*2.3-vec2(.012,0.)).r,texture(uNoise,p*2.3+vec2(0.,.012)).r-texture(uNoise,p*2.3-vec2(0.,.012)).r); n=normalize(n-vec3(g.x,0.,g.y)*k*.75); }
+#endif
   float n1=texture(uNoise,p*.021).r, n2=texture(uNoise,p*.13).r, n3=texture(uNoise,p*.71).r;
   float d=distance(p,uEye.xz);
   vec2 q=abs(p)-uHalf; float ed=max(q.x,q.y)+(n2-.5)*2.4;
@@ -137,7 +215,11 @@ void main(){
   vec3 soil=uSoil*(.72+.55*n2)*(.84+.32*n3);
   float peb=smoothstep(.80,.86,texture(uNoise,p*.37+.3).r)*smoothstep(30.,8.,d); soil*=1.-.45*peb;
   soil=mix(soil,soil*vec3(.36,.27,.34),f.g*.85);
+#ifdef ULTRA
+  float occ=mix(1.,mix(.72,.34,smoothstep(12.,28.,d)),smoothstep(.05,.95,f.r)); // de perto a sombra é de verdade
+#else
   float occ=mix(1.,.34,smoothstep(.05,.95,f.r));
+#endif
   // capim
   vec3 gr=mix(uG1,uG2,smoothstep(.25,.75,n1*.65+n2*.35))*(.80+.4*mix(n3,.5,smoothstep(10.,70.,d)));
   float stripe=smoothstep(.45,.55,texture(uNoise,p*.0042+.37).r); gr=mix(gr,mix(gr,uW2*.62,.55),stripe*smoothstep(95.,130.,length(p)));
@@ -153,7 +235,11 @@ void main(){
 SH.meshV = SH.common + `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC;
 uniform mat4 uM; out vec3 vW,vN,vL,vLN; out vec4 vC;
-void main(){ vec4 w=uM*vec4(aP,1.); vW=w.xyz; vN=mat3(uM)*aN; vL=aP; vLN=aN; vC=aC; gl_Position=uVP*w; }`;
+void main(){ vec4 w=uM*vec4(aP,1.);
+#ifdef ULTRA
+  if(aC.a>2.5&&aC.a<3.5) w.xyz+=vec3(.86,.25,.5)*(sin(uT*1.3+w.x*.35+w.z*.2)*.045+sin(uT*3.1+dot(w.xyz,vec3(2.1,1.7,2.6)))*.016*step(3.1,aC.a));
+#endif
+  vW=w.xyz; vN=mat3(uM)*aN; vL=aP; vLN=aN; vC=aC; gl_Position=uVP*w; }`;
 SH.meshF = SH.common + `
 in vec3 vW,vN,vL,vLN; in vec4 vC; out vec4 o; uniform float uNoSh, uBri; uniform vec3 uTree, uLam, uCabo;
 void main(){
@@ -166,7 +252,7 @@ void main(){
     float r=vL.y*2.6, id=floor(r); a*=.80+.26*fract(r); float u=fract((vL.z+vL.x)*1.6+id*.5); a*=mix(.72,1.,smoothstep(0.,.08,u));
   } else if(m>2.5&&m<3.5) { // copa: folhas em manchas e um mínimo de luz por baixo
     vec3 q=floor(vL*6.5+.9*sin(vL.zxy*3.1)); float fo=fract(sin(dot(q,vec3(12.9,78.2,37.7)))*43758.5);
-    a*=uTree*(.80+.26*n.y)*(.89+.22*fo); }
+    a*=uTree*(.80+.26*n.y)*(m>3.1?1.:.89+.22*fo); }
   float sh=uNoSh>.5?1.:shadowAt(vW+n*.12)*cloudSh(vW.xz);
   float nl=max(dot(n,uSun)*.85+.15,0.); vec3 V=normalize(uEye-vW);
   float rim=pow(1.-max(dot(n,V),0.),3.)*max(dot(-V,uSun),0.);

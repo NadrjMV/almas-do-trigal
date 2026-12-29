@@ -358,7 +358,7 @@ function render(dt) {
 function loop(ts) {
   requestAnimationFrame(loop); const raw = (ts - last) / 1000; last = ts; const dt = Math.min(.05, Math.max(.001, raw)); if (busy) return; step(dt); render(dt); if (mode === 'jogo' && !foto && !G.campo.foto && now - growAt > 7 && alive > planted * .5) retrato();
   if ((uiT -= dt) < 0) { uiT = .1; hud(); }
-  if (G.opt.qual === 'auto' && mode === 'jogo' && raw < .3) { slow = lerp(slow, raw, .02); if (++seenF > 150 && slow > .0235) { seenF = 0; slow = .016; if (R.q > 1) R.quality(1); else if (R.scale > .62) R.scale -= .14; else if (R.q) R.quality(0); } }
+  if ((G.opt.qual === 'auto' || G.opt.qual === '3') && mode === 'jogo' && raw < .3) { slow = lerp(slow, raw, .02); if (++seenF > 150 && slow > (R.q > 2 ? .0185 : .0235)) { seenF = 0; slow = .016; if (R.q > 2) { if (R.scale > .62) R.scale -= .12; } /* o Ultra só abre mão de resolução */ else if (R.q > 1) R.quality(1); else if (R.scale > .62) R.scale -= .14; else if (R.q) R.quality(0); } }
 }
 
 // ---------- interface ----------
@@ -494,7 +494,14 @@ function wire() {
   on('b-tela', () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); p?.catch?.(() => { $('b-tela').textContent = 'Tela cheia indisponível aqui'; }); });
   let sure = 0; on('b-zerar', () => { if (!sure) { sure = 1; $('b-zerar').textContent = 'Apagar tudo mesmo?'; setTimeout(() => { sure = 0; $('b-zerar').textContent = 'Recomeçar do zero'; }, 4000); return; } G = { ...G, souls: 0, total: 0, season: 0, ciclo: 0, sem: 0, raiz: {}, papeis: [], lv: {}, time: 0, cut: 0, seen: {}, st: { ouro: 0, campos: 0, reacao: 0 }, campo: {}, diario: [], foice: 0, fim: 0, clima: 0, achados: {}, rota: null }; show('jogo'); nextSeason(0); });
   const o = G.opt; for (const [i, k] of [['v-musica', 'm'], ['v-efeitos', 'f'], ['v-giro', 'giro']]) { $(i).value = o[k]; $(i).addEventListener('input', () => { G.opt[k] = +$(i).value; Snd.setVol(G.opt.m, G.opt.f); }); }
-  const ql = () => { const v = G.opt.qual; R.scale = 1; R.quality(v === 'auto' ? (matchMedia('(pointer:coarse)').matches ? 1 : 2) : +v); }; $('v-qual').value = o.qual; $('v-qual').addEventListener('change', () => { G.opt.qual = $('v-qual').value; ql(); }); ql();
+  const fone = matchMedia('(pointer:coarse)').matches, MARCA = 'almas-ultra', sinal = v => { try { if (v) localStorage.setItem(MARCA, '1'); else localStorage.removeItem(MARCA); } catch { /* sem armazenamento */ } };
+  if (fone) $('v-qual').querySelector('[value="3"]').remove();
+  const aviso = t => { $('m-qual').textContent = t; $('m-qual').hidden = !t; };
+  const ql = () => { // se o Ultra derrubar a página, a marca que ele deixa faz a próxima abertura voltar ao Alto
+    const v = G.opt.qual; R.scale = 1; if (v === '3') sinal(1); const n = R.quality(v === 'auto' ? (fone ? 1 : 2) : +v); if (v === '3') { if (n === 3) setTimeout(() => sinal(0), 5000); else { sinal(0); G.opt.qual = $('v-qual').value = '2'; aviso('Este computador não abriu o Ultra. Ficou no Alto.'); } }
+    if (R.ceuMudou) R.skyNow(raf); };
+  let caiu = false; try { caiu = !!localStorage.getItem(MARCA); } catch { /* sem armazenamento */ } if (caiu && o.qual === '3') { o.qual = '2'; aviso('O Ultra não terminou de abrir da última vez, então o jogo voltou ao Alto.'); } sinal(0);
+  $('v-qual').value = o.qual; $('v-qual').addEventListener('change', async () => { G.opt.qual = $('v-qual').value; aviso(G.opt.qual === '3' ? 'Preparando o Ultra' : ''); await raf(); await raf(); aviso(''); ql(); save(); }); ql();
   on('b-jogar', () => { Snd.setVol(G.opt.m, G.opt.f); Snd.start(G.season); $('capa').classList.add('sai'); setTimeout(() => { $('capa').hidden = true; }, 1400); if (!alive && G.season === CAPS.length - 1 && !G.fim && !G.pago) { ending = now || .01; adeus = 1; show('jogo'); } else if (!alive && falta()) { show('jogo'); rebrota(); } else if (!alive && pend() && !G.pago) { ending = now || .01; show('jogo'); } else if (!alive) { mode = 'jogo'; finish(); } else { show('jogo'); setTimeout(abertura, 1500); } });
   document.addEventListener('visibilitychange', () => { save(); Snd.pause(document.hidden); inp.hold = false; }); addEventListener('pagehide', save); setInterval(save, 10000);
 }

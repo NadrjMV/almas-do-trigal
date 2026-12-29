@@ -41,6 +41,18 @@ const casos = {
     const J = await abrir(), n = () => J.roda("objetos().map(o => o[0]).sort().join()"); assert.strictEqual(n(), ''); J.roda("G.achados = { porta: { n: 1, ano: 0 }, circulo: { n: 1, ano: 0 }, espiga: { n: 1, ano: 0 }, piano: { n: 1, ano: 0 }, cervo: { n: 1, ano: 0 } }; G.fim = 1"); assert.strictEqual(n(), 'desenho,janela,lampiao,piano,seca');
     J.roda("G.campo.achado = { k: 'piano', x: 0, z: 0, ok: 0 }"); assert.strictEqual(n(), 'desenho,janela,lampiao,piano,seca'); assert(!J.roda("marca('piano')")); J.roda("G.campo.achado = null; mode = 'jogo'; sow(null); visitaT = 0; for (let i = 0; i < 400; i++) step(.05)"); assert(J.roda('!!visita')); assert(J.roda('Math.hypot(visita.x - pl.x, visita.z - pl.z) < 20')); J.roda('for (let i = 0; i < 1400; i++) step(.05)'); assert(!J.roda('!!visita'), 'o cervo não foi embora');
   },
+  async 'gráficos: as opções da página existem no motor, saves antigos mantêm o nível e uma queda no Ultra volta ao Alto'() {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'v2', 'index.html'), 'utf8'), sel = html.match(/<select id="v-qual">(.*?)<\/select>/s)[1]; assert.deepStrictEqual([...sel.matchAll(/value="(\w+)"/g)].map(m => m[1]), ['auto', '3', '2', '1', '0']);
+    const J = await abrir(); J.roda("mode = 'jogo'; save()"); const s = JSON.parse(J.guarda.get('almas-do-trigal-2')); assert('qual' in s.opt);
+    for (const q of ['0', '1', '2']) { s.opt.qual = q; const K = await abrir({ save: JSON.stringify(s) }); assert.strictEqual(K.roda('G.opt.qual'), q); assert.strictEqual(K.roda('R.q'), +q); }
+    s.opt.qual = '3'; const K = await abrir({ save: JSON.stringify(s), outros: { 'almas-ultra': '1' } }); assert.strictEqual(K.roda('G.opt.qual'), '2'); assert.strictEqual(K.roda('R.q'), 2); assert(!K.guarda.get('almas-ultra'));
+  },
+  async 'shaders: todo uniform usado está declarado, no modo comum e no Ultra'() {
+    const J = await abrir(), sh = JSON.parse(J.roda('JSON.stringify(SH)')); let n = 0;
+    for (const [nome, src] of Object.entries(sh)) for (const ultra of [0, 1]) { const pilha = []; let ok = []; for (const l of src.replace(/\/\/.*$/gm, '').split('\n')) { const m = l.match(/^\s*#(ifdef|ifndef|else|endif)\s*(\w*)/); if (!m) { if (pilha.every(Boolean)) ok.push(l); } else if (m[1] === 'else') pilha.push(!pilha.pop()); else if (m[1] === 'endif') pilha.pop(); else pilha.push((m[2] === 'ULTRA' && !!ultra) === (m[1] === 'ifdef')); }
+      assert.strictEqual(pilha.length, 0, nome + ': #ifdef sem fechar'); ok = ok.join('\n'); if (/^(grass|aux)/.test(nome) && !ultra) continue; const tem = new Set([...ok.matchAll(/uniform([^;]*);/g)].flatMap(m => m[1].match(/\bu[A-Z]\w*/g) || [])); for (const u of ok.match(/\bu[A-Z]\w*/g) || []) { n++; assert(tem.has(u), `${nome}${ultra ? ' (Ultra)' : ''} usa ${u} sem declarar`); } }
+    assert(n > 100);
+  },
   'código: sem alert, sem onclick, chaves do CSS fechadas'() {
     const d = path.join(__dirname, '..', 'v2'), css = fs.readFileSync(d + '/style.css', 'utf8'), html = fs.readFileSync(d + '/index.html', 'utf8'), js = fs.readFileSync(d + '/js/game.js', 'utf8'); let n = 0; for (const c of css) { if (c === '{') n++; if (c === '}') assert(--n >= 0, 'chave sobrando no CSS'); } assert.strictEqual(n, 0); assert(!/\son\w+\s*=/.test(html)); assert(!/\balert\(/.test(js));
     for (const m of js.matchAll(/(?:\$|on)\('([\w-]+)'(?:\)|,)/g)) { const i = m[1]; if (!/^(p-|b-$)/.test(i)) assert(html.includes(`id="${i}"`), 'o código usa #' + i + ', que não existe na página'); }
