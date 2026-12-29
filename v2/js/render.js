@@ -44,7 +44,7 @@ const BARN = { x: 13, z: -26, r: 8.2 }, MILL = { x: -25, z: -33, r: 5 }, BANCO =
 
 const R = (() => {
   let gl, cv, P = {}, T = {}, FB = {}, B = {}, hdr = true, aniso, pal, scale = 1, samples = 4, q = 2;
-  const iA = new Float32Array(TOTAL * 4), iS = new Float32Array(TOTAL * 2), field = new Uint8Array(TOTAL * 4), chunkAlive = new Uint16Array(CN * CN), dirty = new Set(); let fieldDirty = true;
+  const iA = new Float32Array(TOTAL * 4), iS = new Float32Array(TOTAL * 2), field = new Uint8Array(TOTAL * 4), chunkAlive = new Uint16Array(CN * CN), dirty = new Set(), pk = new Float32Array(TOTAL * 6), cont = new Uint16Array(CN * CN * 4), espera = new Map(); let fieldDirty = true, pkFlor = 0;
   const vol = { prog: 0, strip: 0, cur: 0, ct: 0, mix: 0, ready: 0 }; const STR = 128;
   const PMAX = 3200, pd = new Float32Array(PMAX * 9), bd = new Float32Array(64 * 8), rd = new Float32Array(64 * 8);
   const cam = { e: [0, 2, 0], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], vp: null, tan: [1, 1] };
@@ -96,7 +96,9 @@ const R = (() => {
       for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) { const f = r / 3, a = k * 3.1416 + r * 1.5708, ox = Math.cos(a), oz = Math.sin(a), w = .026 * (1 - f * .4); kern(ox * w, .755 + r * .088, oz * w, ox, oz, .16, .036 * (1 - .28 * f), .28, .1 + f * .3, .65 + f * .35); }
       const s = c; v(-.014, 0, 0, 0, .8, .4, 1, .2); v(.014, 0, 0, 0, .8, .4, 1, .2); v(.02, .5, .2, 0, .8, .4, 1, 1); ix.push(s, s + 1, s + 2);
     } else kern(0, .88, 0, 0, 0, .44, .058, 0, .12, 1);
-    return { p, n, m, ix };
+    // ordem dos triângulos: o que sobra do toco, as folhas, o resto. Assim toco e capim desenham só um pedaço da mesma malha
+    const tri = []; for (let i = 0; i < ix.length; i += 3) tri.push(ix.slice(i, i + 3)); const folha = t => t.every(i => m[i * 2] === 1), toco = t => t.filter(i => p[i * 3 + 1] <= .13).length > 1, ord = t => folha(t) ? toco(t) ? 1 : 2 : toco(t) ? 0 : 3;
+    tri.sort((a, b) => ord(a) - ord(b)); const q = [0, 1, 2].map(k => tri.filter(t => ord(t) === k).length * 3); return { p, n, m, ix: tri.flat(), toco: q[0] + q[1], fo: q[0] * 2, fn: q[1] + q[2] };
   }
 
   // ---------- objetos de cenário ----------
@@ -188,6 +190,31 @@ const R = (() => {
   }
   function birdGeo() { const o = [], t = (a, b, c) => { for (const v of [a, b, c]) o.push(v[0], v[1], v[2], v[3] || 0); }; const nose = [0, .02, -.62], tail = [0, .02, .62], up = [0, .13, -.05], dn = [0, -.12, -.05], l = [-.13, 0, -.05], r = [.13, 0, -.05]; for (const [a, b] of [[up, r], [r, dn], [dn, l], [l, up]]) { t(nose, a, b); t(tail, b, a); } t([0, .03, .35], [-.17, .03, .82], [.17, .03, .82]); for (const s of [-1, 1]) { const a = [.08 * s, .04, -.28, 0], b = [.08 * s, .04, .22, 0], c = [.62 * s, .04, -.34, .5 * s], d = [.62 * s, .04, .20, .5 * s], e = [1.25 * s, .04, .06, s], f = [1.15 * s, .04, .24, s]; t(a, b, c); t(b, d, c); t(c, d, e); t(d, f, e); } return o; }
 
+  function trigoVao(g) { const a = gl.createVertexArray(); gl.bindVertexArray(a); attr(0, buf(new Float32Array(g.p)), 3); attr(1, buf(new Float32Array(g.n)), 3); attr(2, buf(new Float32Array(g.m)), 2); attr(3, B.pk, 4, 24, 0, 1); attr(4, B.pk, 2, 24, 16, 1); buf(new Uint16Array(g.ix), gl.ELEMENT_ARRAY_BUFFER); return { a, n: g.ix.length, toco: g.toco, fo: g.fo, fn: g.fn }; }
+  // ---------- só vai para a placa o que pode aparecer ----------
+  // Cada bloco do campo é guardado em ordem: espigas, murchas, tocos, capim. Covas vazias nem entram, e cada grupo usa só a parte da malha que se vê.
+  function arruma(c, agora) {
+    const g = [[], [], [], []]; let vence = 0; for (let i = c * 256, f = i + 256; i < f; i++) { if (iA[i * 4 + 3] <= 0) continue; const k = iS[i * 2 + 1], t = iS[i * 2]; if (k > 2.5) { g[3].push(i); continue; } if (k < .5) { g[0].push(i); continue; }
+      const r = iA[i * 4 + 2] * 91.7; if (r - Math.floor(r) < pkFlor) g[0].push(i); else if (agora < t + 1.5) { g[0].push(i); vence = Math.max(vence, t + 1.5); } else g[k > 1.5 ? 1 : 2].push(i); }
+    let o = c * 1536; for (let j = 0; j < 4; j++) { cont[c * 4 + j] = g[j].length; for (const i of g[j]) { pk[o] = iA[i * 4]; pk[o + 1] = iA[i * 4 + 1]; pk[o + 2] = iA[i * 4 + 2]; pk[o + 3] = iA[i * 4 + 3]; pk[o + 4] = iS[i * 2]; pk[o + 5] = iS[i * 2 + 1]; o += 6; } } if (vence) espera.set(c, vence); else espera.delete(c);
+  }
+  function arrumaCampo(agora, flor) {
+    if (flor > pkFlor || flor < pkFlor - .05) { pkFlor = flor > 0 ? flor + .004 : 0; for (let i = 0; i < CN * CN; i++) dirty.add(i); } for (const [c, t] of espera) if (agora >= t) dirty.add(c); if (!dirty.size) return;
+    for (const c of dirty) arruma(c, agora); gl.bindBuffer(gl.ARRAY_BUFFER, B.pk); if (dirty.size > 80) gl.bufferSubData(gl.ARRAY_BUFFER, 0, pk); else for (const c of dirty) gl.bufferSubData(gl.ARRAY_BUFFER, c * 6144, pk, c * 1536, 1536); dirty.clear();
+  }
+  function bloco(g, c, longe) { // desenha um bloco; de longe, tocos e capim já não aparecem
+    const j = c * 4, a = cont[j], b = cont[j + 1], d = cont[j + 2], e = cont[j + 3], des = (de, n, off, ix) => { if (!n) return; const o = c * 6144 + de * 24; gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 24, o); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 24, o + 16); gl.drawElementsInstanced(gl.TRIANGLES, ix, gl.UNSIGNED_SHORT, off, n); };
+    if (longe) { des(0, a, 0, g.n); return; } des(0, a + b, 0, g.n); des(a + b, d, 0, g.toco); if (g.fn) des(a + b + d, e, g.fo, g.fn);
+  }
+  // Paisagem e folhas separadas em quadras, cada uma com a esfera que a envolve
+  function quadras(d) {
+    const m = new Map(); for (let i = 0; i < d.length; i += 30) { const x = (d[i] + d[i + 10] + d[i + 20]) / 3, z = (d[i + 2] + d[i + 12] + d[i + 22]) / 3, k = Math.floor(x / 28) + ',' + Math.floor(z / 28); if (!m.has(k)) m.set(k, []); m.get(k).push(i); }
+    const o = new Float32Array(d.length), q = []; let n = 0; for (const l of m.values()) { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9], de = n; for (const i of l) for (let j = 0; j < 30; j++) { const v = d[i + j], e = j % 10; o[n++] = v; if (e < 3) { a[e] = Math.min(a[e], v); b[e] = Math.max(b[e], v); } } q.push([de / 10, (n - de) / 10, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + .3]); }
+    return { ...vaoMesh(o), q };
+  }
+  const visto = (pl, x, y, z, r) => { for (const p of pl) if (p[0] * x + p[1] * y + p[2] * z + p[3] < -r) return false; return true; };
+  function partes(g, pl) { let de = 0, n = 0; gl.bindVertexArray(g.a); for (const q of g.q) { if (!visto(pl, q[2], q[3], q[4], q[5])) continue; if (q[0] === de + n) n += q[1]; else { if (n) gl.drawArrays(gl.TRIANGLES, de, n); [de, n] = q; } } if (n) gl.drawArrays(gl.TRIANGLES, de, n); }
+  const planos = m => [[1, 0], [-1, 0], [1, 1], [-1, 1]].map(([s, i]) => { const p = [0, 4, 8, 12].map(k => m[k + 3] + s * m[k + i]), l = Math.hypot(p[0], p[1], p[2]); return p.map(x => x / l); });
   function vaoMesh(d) { const a = gl.createVertexArray(); gl.bindVertexArray(a); const b = buf(new Float32Array(d)); attr(0, b, 3, 40, 0); attr(1, b, 3, 40, 12); attr(2, b, 4, 40, 24); return { a, n: d.length / 10 }; }
 
   function noise3() { // ruído celular em azulejo 64³ para as nuvens
@@ -208,10 +235,10 @@ const R = (() => {
     for (const [n, v, f] of [['wheat', SH.wheatV, SH.wheatF], ['ground', SH.groundV, SH.groundF], ['mesh', SH.meshV, SH.meshF], ['depth', SH.depthV, SH.depthF], ['bird', SH.birdV, SH.birdF], ['part', SH.partV, SH.partF], ['mote', SH.moteV, SH.partF], ['wave', SH.waveV, SH.waveF], ['bake', SH.quadV, SH.bakeF], ['sky', SH.skyV, SH.skyF], ['down', SH.quadV, SH.downF], ['up', SH.quadV, SH.upF], ['comp', SH.quadV, SH.compF]]) prog(n, v, f);
     await tick(.15); for (const k in P) { finishProg(P[k]); } await tick(.35);
     T.n3 = noise3(); await tick(.6); T.n2 = noise2(); plant(); await tick(.72);
-    B.inst = buf(iA); B.state = buf(iS, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
-    B.wheat = [0, 1, 2].map(l => { const g = wheatGeo(l), a = gl.createVertexArray(); gl.bindVertexArray(a); attr(0, buf(new Float32Array(g.p)), 3); attr(1, buf(new Float32Array(g.n)), 3); attr(2, buf(new Float32Array(g.m)), 2); attr(3, B.inst, 4, 0, 0, 1); attr(4, B.state, 2, 0, 0, 1); buf(new Uint16Array(g.ix), gl.ELEMENT_ARRAY_BUFFER); return { a, n: g.ix.length }; });
+    B.pk = buf(pk, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
+    B.wheat = [0, 1, 2].map(l => trigoVao(wheatGeo(l)));
     { const p = [0, 0], ix = [], NR = 110, NA = 180; for (let i = 1; i <= NR; i++) { const rr = i < 62 ? i * 1.5 : 91.5 * 1.045 ** (i - 61); for (let k = 0; k < NA; k++) { const a = k / NA * 6.28318; p.push(Math.cos(a) * rr, Math.sin(a) * rr); const c = 1 + (i - 1) * NA + k, d = 1 + (i - 1) * NA + (k + 1) % NA; if (i === 1) ix.push(0, d, c); else ix.push(c - NA, d - NA, c, d - NA, d, c); } } const a = gl.createVertexArray(); gl.bindVertexArray(a); attr(0, buf(new Float32Array(p)), 2); buf(new Uint16Array(ix), gl.ELEMENT_ARRAY_BUFFER); B.ground = { a, n: ix.length }; }
-    cenario = scenery(); B.scene = vaoMesh(cenario); B.sails = vaoMesh(sails()); B.scythe = vaoMesh(scythe()); B.paper = vaoMesh(paper()); B.obj = { cervo: vaoMesh(cervo()), porta: vaoMesh(porta()), piano: vaoMesh(piano()), janela: vaoMesh(janela()), desenho: vaoMesh(desenho()), seca: vaoMesh(seca()), lampiao: vaoMesh(lampiao()) }; await tick(.85);
+    cenario = scenery(); B.scene = quadras(cenario); B.sails = vaoMesh(sails()); B.scythe = vaoMesh(scythe()); B.paper = vaoMesh(paper()); B.obj = { cervo: vaoMesh(cervo()), porta: vaoMesh(porta()), piano: vaoMesh(piano()), janela: vaoMesh(janela()), desenho: vaoMesh(desenho()), seca: vaoMesh(seca()), lampiao: vaoMesh(lampiao()) }; await tick(.85);
     { const a = gl.createVertexArray(), g = birdGeo(); gl.bindVertexArray(a); const b = buf(new Float32Array(g)); attr(0, b, 3, 16, 0); attr(1, b, 1, 16, 12); B.birdI = buf(bd.byteLength, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); attr(3, B.birdI, 4, 32, 0, 1); attr(4, B.birdI, 4, 32, 16, 1); B.bird = { a, n: g.length / 4 }; }
     { const a = gl.createVertexArray(), g = ratGeo(); gl.bindVertexArray(a); const b = buf(new Float32Array(g)); attr(0, b, 3, 16, 0); attr(1, b, 1, 16, 12); B.ratI = buf(rd.byteLength, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); attr(3, B.ratI, 4, 32, 0, 1); attr(4, B.ratI, 4, 32, 16, 1); B.rat = { a, n: g.length / 4 }; }
     { const a = gl.createVertexArray(); gl.bindVertexArray(a); B.quad = buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])); attr(0, B.quad, 2); B.partI = buf(pd.byteLength, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); attr(3, B.partI, 4, 36, 0, 1); attr(4, B.partI, 4, 36, 16, 1); attr(5, B.partI, 1, 36, 32, 1); B.part = a; B.mote = gl.createVertexArray(); gl.bindVertexArray(B.mote); attr(0, B.quad, 2); }
@@ -239,8 +266,8 @@ const R = (() => {
   }
   function montaUltra() {
     const U = '#define ULTRA\n', nomes = [['wheat', SH.wheatV, SH.wheatF], ['ground', SH.groundV, SH.groundF], ['mesh', SH.meshV, SH.meshF], ['grass', SH.grassV, SH.grassF], ['aux', SH.quadV, SH.auxF]]; for (const [n, v, f] of nomes) prog(n + 'U', v, f, U); prog('trigoZ', SH.wheatV, SH.depthF, '#define DEPTH\n'); prog('blur', SH.quadV, SH.blurF); prog('copy', SH.quadV, SH.copyF); for (const n of [...nomes.map(x => x[0] + 'U'), 'trigoZ', 'blur', 'copy']) finishProg(P[n]);
-    B.folhas = vaoMesh(folhas()); { const g = wheatGeo(0, true), a = gl.createVertexArray(); gl.bindVertexArray(a); attr(0, buf(new Float32Array(g.p)), 3); attr(1, buf(new Float32Array(g.n)), 3); attr(2, buf(new Float32Array(g.m)), 2); attr(3, B.inst, 4, 0, 0, 1); attr(4, B.state, 2, 0, 0, 1); buf(new Uint16Array(g.ix), gl.ELEMENT_ARRAY_BUFFER); B.wheatU = { a, n: g.ix.length }; }
-    { const a = gl.createVertexArray(); gl.bindVertexArray(a); attr(0, buf(new Float32Array([-1, 0, 1, 0, -.8, .4, .8, .4, -.5, .75, .5, .75, 0, 1])), 2); B.grass = a; } gl.bindVertexArray(null); const er = gl.getError(); if (er) throw new Error('gl ' + er);
+    B.folhas = quadras(folhas()); B.wheatU = trigoVao(wheatGeo(0, true));
+    { const a = gl.createVertexArray(); gl.bindVertexArray(a); attr(0, buf(new Float32Array([-1, 0, 1, 0, -.8, .4, .8, .4, -.5, .75, .5, .75, 0, 1, /* de longe */ -1, 0, 1, 0, -.68, .56, .68, .56, 0, 1])), 2); B.grass = a; } gl.bindVertexArray(null); const er = gl.getError(); if (er) throw new Error('gl ' + er);
   }
   let RW = 0, RH = 0;
   function resize() {
@@ -269,39 +296,43 @@ const R = (() => {
     vol.mix += dt / 9; if (vol.mix >= 1) { vol.cur = 1 - vol.cur; vol.mix = 0; vol.strip = 0; vol.ct += .035; }
   }
 
+  const lavoura = (x, z, r) => { // o quadrado inteiro é terra plantada?
+    const a = Math.floor((x - r + HALF) / CELL) - 1, b = Math.floor((x + r + HALF) / CELL) + 1, c = Math.floor((z - r + HALF) / CELL) - 1, d = Math.floor((z + r + HALF) / CELL) + 1; if (a < 1 || c < 1 || b > W - 2 || d > W - 2) return false; for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) if (field[(j * W + i) * 4 + 2]) return false; return true; };
   function setState(i, t, k, cx, cz) { iS[i * 2] = t; iS[i * 2 + 1] = k; dirty.add(i >> 8); const f = (cz * W + cx) * 4; field[f] = k ? 0 : 255; field[f + 1] = k === 2 ? 255 : 0; field[f + 2] = k === 3 ? 255 : 0; fieldDirty = true; }
   let fr = 0, sm = null, smPal = null;
 
   function frame(s) { // s: estado do quadro vindo de game.js
     resize(); fr++; const t = s.t;
-    for (const c of dirty) { gl.bindBuffer(gl.ARRAY_BUFFER, B.state); gl.bufferSubData(gl.ARRAY_BUFFER, c * 2048, iS, c * 512, 512); } dirty.clear();
+    arrumaCampo(t, s.flor);
     if (fieldDirty && fr % 2) { gl.bindTexture(gl.TEXTURE_2D, T.field); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, W, gl.RGBA, gl.UNSIGNED_BYTE, field); fieldDirty = false; }
     skyStep(s.dt);
     // câmera
     const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), cp = Math.cos(s.pitch), sp = Math.sin(s.pitch); cam.e = s.eye; cam.f = [sy * cp, sp, -cy * cp]; cam.r = [cy, 0, sy]; cam.u = V.cross(cam.r, cam.f);
-    const asp = RW / RH, fov = (asp > 1 ? .98 : 1.15) * (s.zoom || 1); cam.tan = [Math.tan(fov / 2) * asp, Math.tan(fov / 2)]; const vp = cam.vp = M.mul(M.persp(fov, asp, .06, 900), M.view(cam.e, cam.r, cam.u, cam.f));
+    const asp = RW / RH, fov = (asp > 1 ? .98 : 1.15) * (s.zoom || 1); cam.tan = [Math.tan(fov / 2) * asp, Math.tan(fov / 2)]; const vp = cam.vp = M.mul(M.persp(fov, asp, .06, 900), M.view(cam.e, cam.r, cam.u, cam.f)), pl = planos(vp);
     // sombra
-    const sl = pal.sun, sr = V.norm(V.cross([0, 1, 0], sl)).map(x => x), su = V.cross(sl, sr); const sc = [sl[0] * 150, sl[1] * 150, sl[2] * 150]; sm = M.mul(M.ortho(88, 1, 330), M.view(sc, sr.map(x => -x), su, sl.map(x => -x)));
+    const sl = pal.sun, sr = V.norm(V.cross([0, 1, 0], sl)).map(x => x), su = V.cross(sl, sr); const UL = ultra(), sombraJa = fr < 4 || !sm || fr % (q ? 3 : 4) === 1, sc = [sl[0] * 150, sl[1] * 150, sl[2] * 150]; if (sombraJa) sm = M.mul(M.ortho(88, 1, 330), M.view(sc, sr.map(x => -x), su, sl.map(x => -x)));
     const mill = M.mul(M.mul(M.tr(MILL.x, hgt(MILL.x, MILL.z), MILL.z), M.ry(.55)), M.mul(M.tr(0, 8, 2.95), M.rz(t * .32))), I = M.tr(0, 0, 0);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
-    const UL = ultra(); let sn = I; if (UL || (q ? fr % 2 : fr % 4 === 1) || fr < 4) { gl.bindFramebuffer(gl.FRAMEBUFFER, FB.sh); gl.viewport(0, 0, T.shz, T.shz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); use('depth', { uSM: sm, uM: I }); gl.bindVertexArray(B.scene.a); gl.drawArrays(gl.TRIANGLES, 0, B.scene.n); use('depth', { uSM: sm, uM: mill }); gl.bindVertexArray(B.sails.a); gl.drawArrays(gl.TRIANGLES, 0, B.sails.n); if (UL) { use('depth', { uSM: sm, uM: I }); gl.bindVertexArray(B.folhas.a); gl.drawArrays(gl.TRIANGLES, 0, B.folhas.n); } gl.enable(gl.CULL_FACE); }
+    let sn = I; if (sombraJa) { // o mapa grande só muda com o sol e as pás: um quadro a cada três basta
+      gl.bindFramebuffer(gl.FRAMEBUFFER, FB.sh); gl.viewport(0, 0, T.shz, T.shz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); use('depth', { uSM: sm, uM: I }); gl.bindVertexArray(B.scene.a); gl.drawArrays(gl.TRIANGLES, 0, B.scene.n); use('depth', { uSM: sm, uM: mill }); gl.bindVertexArray(B.sails.a); gl.drawArrays(gl.TRIANGLES, 0, B.sails.n); if (UL) { use('depth', { uSM: sm, uM: I }); gl.bindVertexArray(B.folhas.a); gl.drawArrays(gl.TRIANGLES, 0, B.folhas.n); } gl.enable(gl.CULL_FACE); }
     if (UL) { // sombra de perto, com cada espiga; o centro anda de texel em texel para não tremer
       const H = 21, tx = 2 * H / T.snz, c0 = [s.eye[0] + cam.f[0] * 12, hgt(s.eye[0], s.eye[2]), s.eye[2] + cam.f[2] * 12], a = Math.round(V.dot(c0, sr) / tx) * tx, b = Math.round(V.dot(c0, su) / tx) * tx, z = V.dot(c0, sl), C = [0, 1, 2].map(i => sr[i] * a + su[i] * b + sl[i] * (z + 70)); sn = M.mul(M.ortho(H, 1, 140), M.view(C, sr.map(x => -x), su, sl.map(x => -x)));
-      gl.bindFramebuffer(gl.FRAMEBUFFER, FB.sn); gl.viewport(0, 0, T.snz, T.snz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); for (const [g, m] of [[B.scene, I], [B.sails, mill], [B.folhas, I], ...s.papers.map(m => [B.paper, m]), ...s.objs.map(([k, m]) => [B.obj[k], m || I])]) { use('depth', { uSM: sn, uM: m }); gl.bindVertexArray(g.a); gl.drawArrays(gl.TRIANGLES, 0, g.n); }
-      use('trigoZ', { uVP: sn, uEye: cam.e, uT: t, uAim: s.aim, uGrow: s.grow, uFlor: s.flor, uRaj: s.raj, uFar: 0 }); const g = B.wheat[1]; gl.bindVertexArray(g.a);
-      for (let c = 0; c < CN * CN; c++) { const x = (c % CN + .5) * CH * CELL - HALF, z = ((c / CN | 0) + .5) * CH * CELL - HALF, dx = x - c0[0], dz = z - c0[2]; if (dx * dx + dz * dz > 1300 || Math.abs(dx * sr[0] + dz * sr[2]) > H + 4.5) continue; gl.bindBuffer(gl.ARRAY_BUFFER, B.inst); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, c * 4096); gl.bindBuffer(gl.ARRAY_BUFFER, B.state); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 0, c * 2048); gl.drawElementsInstanced(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0, 256); } gl.enable(gl.CULL_FACE); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, FB.sn); gl.viewport(0, 0, T.snz, T.snz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); const ps = planos(sn), so = Math.min(12, 1.5 * Math.hypot(sl[0], sl[2]) / Math.max(sl[1], .05)); use('depth', { uSM: sn, uM: I }); partes(B.scene, ps); partes(B.folhas, ps); for (const [g, m] of [[B.sails, mill], ...s.papers.map(m => [B.paper, m]), ...s.objs.map(([k, m]) => [B.obj[k], m || I])]) { use('depth', { uSM: sn, uM: m }); gl.bindVertexArray(g.a); gl.drawArrays(gl.TRIANGLES, 0, g.n); }
+      use('trigoZ', { uVP: sn, uEye: cam.e, uT: t, uAim: s.aim, uGrow: s.grow, uFlor: s.flor, uRaj: s.raj, uFar: 0 }); gl.bindBuffer(gl.ARRAY_BUFFER, B.pk); let va = null; // fica o bloco cuja sombra cai no que se vê, mesmo com o trigo fora da tela
+      for (let c = 0; c < CN * CN; c++) { const x = (c % CN + .5) * CH * CELL - HALF, z = ((c / CN | 0) + .5) * CH * CELL - HALF, y = hgt(x, z) + .5; if (!visto(ps, x, y, z, 4.5) || !visto(pl, x, y, z, 4.5 + so)) continue; const g = B.wheat[Math.hypot(x - cam.e[0], z - cam.e[2]) < 15 ? 1 : 2]; if (g !== va) { va = g; gl.bindVertexArray(g.a); } bloco(g, c, g === B.wheat[2]); } gl.enable(gl.CULL_FACE); }
     const com = { uVP: vp, uSM: sm, uEye: cam.e, uSun: pal.sun, uSunC: pal.sunC, uAmb: pal.amb, uFog: pal.fog, uT: t, uFogD: pal.fogD, uShadow: T.sh, uSN: sn, uShN: UL ? T.sn : T.sh, uAim: s.aim, uR: cam.r, uU: cam.u, uTree: pal.tree };
     gl.bindFramebuffer(gl.FRAMEBUFFER, FB.ms); gl.viewport(0, 0, RW, RH); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    use('mesh', { ...com, uM: I, uNoSh: 0 }); gl.bindVertexArray(B.scene.a); gl.drawArrays(gl.TRIANGLES, 0, B.scene.n); use('mesh', { uM: mill }); gl.bindVertexArray(B.sails.a); gl.drawArrays(gl.TRIANGLES, 0, B.sails.n);
-    gl.disable(gl.CULL_FACE); if (UL) { use('mesh', { uM: I }); gl.bindVertexArray(B.folhas.a); gl.drawArrays(gl.TRIANGLES, 0, B.folhas.n); }
+    use('mesh', { ...com, uM: I, uNoSh: 0 }); partes(B.scene, pl); use('mesh', { uM: mill }); gl.bindVertexArray(B.sails.a); gl.drawArrays(gl.TRIANGLES, 0, B.sails.n);
+    gl.disable(gl.CULL_FACE); if (UL) { use('mesh', { uM: I }); partes(B.folhas, pl); }
     // trigo: blocos visíveis, do mais perto ao mais longe
-    const pl = [[vp[3] + vp[0], vp[7] + vp[4], vp[11] + vp[8], vp[15] + vp[12]], [vp[3] - vp[0], vp[7] - vp[4], vp[11] - vp[8], vp[15] - vp[12]], [vp[3] + vp[1], vp[7] + vp[5], vp[11] + vp[9], vp[15] + vp[13]], [vp[3] - vp[1], vp[7] - vp[5], vp[11] - vp[9], vp[15] - vp[13]]].map(p => { const l = Math.hypot(p[0], p[1], p[2]); return p.map(x => x / l); });
     const cs = CH * CELL, L0 = [6, 10, 15, 20][q], L1 = [18, 30, 44, 62][q], list = [[], [], []];
-    for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const x = (i + .5) * cs - HALF, z = (j + .5) * cs - HALF, y = hgt(x, z) + .5; if (pl.some(p => p[0] * x + p[1] * y + p[2] * z + p[3] < -4.3)) continue; const d = Math.hypot(x - cam.e[0], z - cam.e[2]), c = j * CN + i, l = d < L0 ? 0 : d < L1 ? 1 : 2; if (l === 2 && !s.flor && !chunkAlive[c] && !s.fresh(c)) continue; list[l].push([d, c]); }
+    for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const x = (i + .5) * cs - HALF, z = (j + .5) * cs - HALF, y = hgt(x, z) + .5; if (!visto(pl, x, y, z, 4.3)) continue; const d = Math.hypot(x - cam.e[0], z - cam.e[2]), c = j * CN + i, l = d < L0 ? 0 : d < L1 ? 1 : 2; if (l === 2 && !cont[c * 4]) continue; list[l].push([d, c]); }
     use('wheat', { ...com, uW1: pal.w1, uW2: pal.w2, uW3: pal.w3, uSoil: pal.soil, uStem: pal.stem, uGr: pal.g2, uGold: s.gold, uGrow: s.grow, uFlor: s.flor, uRaj: s.raj, uCanto: s.canto, uFar: 0 });
-    for (let l = 0; l < 3; l++) { const g = UL && !l ? B.wheatU : B.wheat[l]; if (!list[l].length) continue; if (l === 2) gl.uniform1f(uso.u.uFar[0], 1); list[l].sort((a, b) => a[0] - b[0]); gl.bindVertexArray(g.a); for (const [, c] of list[l]) { gl.bindBuffer(gl.ARRAY_BUFFER, B.inst); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, c * 4096); gl.bindBuffer(gl.ARRAY_BUFFER, B.state); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 0, c * 2048); gl.drawElementsInstanced(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0, 256); } }
+    for (let l = 0; l < 3; l++) { const g = UL && !l ? B.wheatU : B.wheat[l]; if (!list[l].length) continue; if (l === 2) gl.uniform1f(uso.u.uFar[0], 1); list[l].sort((a, b) => a[0] - b[0]); gl.bindVertexArray(g.a); gl.bindBuffer(gl.ARRAY_BUFFER, B.pk); for (const [, c] of list[l]) bloco(g, c, l === 2); }
+    if (UL) { // canteiros de 25 × 25 folhas, só os que estão na tela e fora da lavoura; antes do chão, que assim nem é calculado por baixo delas
+      use('grass', { ...com, uField: T.field, uNoise: T.n2, uG1: pal.g1, uG2: pal.g2, uF: cam.f, uHalf: HALF, uRaj: s.raj }); gl.bindVertexArray(B.grass); const L = 25, S = .115, tl = L * S, ex = Math.floor(cam.e[0] / S / L), ez = Math.floor(cam.e[2] / S / L), ub = uso.u.uBase[0];
+      for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) { const x = (ex + i + .5) * tl, z = (ez + j + .5) * tl, d = Math.hypot(x - cam.e[0], z - cam.e[2]); if (d > 25.1 || !visto(pl, x, hgt(x, z) + .2, z, 2.8) || lavoura(x, z, tl / 2)) continue; gl.uniform2f(ub, (ex + i) * L, (ez + j) * L); if (d < 11) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, 625); else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 7, 5, 625); } }
     use('ground', { ...com, uField: T.field, uNoise: T.n2, uSoil: pal.soil, uG1: pal.g1, uG2: pal.g2, uW2: pal.w2, uHalf: HALF }); gl.bindVertexArray(B.ground.a); gl.drawElements(gl.TRIANGLES, B.ground.n, gl.UNSIGNED_SHORT, 0);
-    if (UL) { use('grass', { ...com, uField: T.field, uNoise: T.n2, uG1: pal.g1, uG2: pal.g2, uF: cam.f, uHalf: HALF, uRaj: s.raj }); gl.bindVertexArray(B.grass); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, 160000); }
     if (s.birds) { gl.bindBuffer(gl.ARRAY_BUFFER, B.birdI); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bd, 0, s.birds * 8); use('bird', { ...com, uFur: [.012, .010, .014] }); gl.bindVertexArray(B.bird.a); gl.drawArraysInstanced(gl.TRIANGLES, 0, B.bird.n, s.birds); }
     if (s.rats) { gl.bindBuffer(gl.ARRAY_BUFFER, B.ratI); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rd, 0, s.rats * 8); use('bird', { ...com, uFur: [.30, .20, .15] }); gl.bindVertexArray(B.rat.a); gl.drawArraysInstanced(gl.TRIANGLES, 0, B.rat.n, s.rats); }
     for (const m of s.papers) { use('mesh', { ...com, uM: m, uNoSh: 0 }); gl.bindVertexArray(B.paper.a); gl.drawArrays(gl.TRIANGLES, 0, B.paper.n); }
@@ -330,7 +361,7 @@ const R = (() => {
   }
   function project(x, y, z) { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w > 0 ? [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w] : null; }
   return {
-    init, frame, idx, iA, iS, field, chunkAlive, setState, pd, bd, rd, PMAX, upInst() { gl.bindBuffer(gl.ARRAY_BUFFER, B.inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, iA); }, cam, skyNow,
+    init, frame, blocos: { cont, pk, arrumaCampo }, visto, planos, idx, iA, iS, field, chunkAlive, setState, pd, bd, rd, PMAX, cam, skyNow,
     setPal(p) { pal = p; }, get pal() { return pal; }, get size() { return [RW, RH]; },
     get scale() { return scale; }, set scale(v) { scale = v; }, get q() { return q; }, quality(n) { // 0 baixo, 1 médio, 2 alto, 3 ultra; devolve o nível que de fato ficou
       if (n === 3 && !pronto) { if (!hdr || FONE) n = 2; else try { montaUltra(); pronto = true; } catch (e) { console.warn('Ultra indisponível:', e.message); n = 2; } }

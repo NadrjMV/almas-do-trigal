@@ -21,6 +21,10 @@ float cloudSh(vec2 p){
 // Ultra: mapa de perto (com o trigo dentro) por cima do mapa do cenário, os dois com borda macia
 uniform mat4 uSN; uniform sampler2DShadow uShN;
 float macia(sampler2DShadow t, vec3 s, float r){ float a=0.; for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) a+=texture(t,vec3(s.xy+vec2(i,j)*r,s.z)); return a/9.; }
+float sombra1(vec3 w){ // uma leitura só, para os raios de sol
+  vec3 q=(uSN*vec4(w,1.)).xyz*.5+.5; if(max(abs(q.x-.5),abs(q.y-.5))<.47&&q.z>0.&&q.z<1.) return texture(uShN,vec3(q.xy,q.z-.0004));
+  vec3 s=(uSM*vec4(w,1.)).xyz*.5+.5; return max(abs(s.x-.5),abs(s.y-.5))<.5?texture(uShadow,vec3(s.xy,s.z-.0012)):1.;
+}
 float shadowAt(vec3 w){
   vec3 s=(uSM*vec4(w,1.)).xyz*.5+.5, q=(uSN*vec4(w,1.)).xyz*.5+.5; float k=smoothstep(.5,.44,max(abs(q.x-.5),abs(q.y-.5)))*step(0.,q.z)*step(q.z,1.), a=1.;
   if(k<1.&&all(greaterThan(s,vec3(0.)))&&all(lessThan(s,vec3(1.)))) a=macia(uShadow,vec3(s.xy,s.z-.0012),.00030);
@@ -154,10 +158,10 @@ void main(){ o=vec4(max(fogged(vC,vW),0.),1.); }
 
 // grama em 3D (só no Ultra): uma grade de folhas que acompanha a câmera
 SH.grassV = SH.common + `
-layout(location=0) in vec2 aP; uniform sampler2D uField, uNoise; uniform vec3 uG1,uG2,uF; uniform float uHalf,uRaj; out vec3 vA; out vec3 vW; out vec2 vK;
+layout(location=0) in vec2 aP; uniform sampler2D uField, uNoise; uniform vec3 uG1,uG2,uF; uniform float uHalf,uRaj; uniform vec2 uBase; out vec3 vA; out vec3 vW; out vec2 vK;
 float h1(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
-  const int N=400; const float S=.115; vec2 c=floor(uEye.xz/S)+vec2(gl_InstanceID%N,gl_InstanceID/N)-float(N/2); vec2 m=mod(c,4096.); float a=h1(m), b=h1(m+17.3), e=h1(m+41.7);
+  const int N=400; const float S=.115; vec2 c=uBase+vec2(gl_InstanceID%25,gl_InstanceID/25); vec2 m=mod(c,4096.); float a=h1(m), b=h1(m+17.3), e=h1(m+41.7);
   vec2 p=(c+vec2(a,b))*S, d=p-uEye.xz; float r=length(d); vec2 q=abs(p)-uHalf; bool dentro=max(q.x,q.y)<.25;
   float big=textureLod(uNoise,p*.021,0.).r, med=textureLod(uNoise,p*.13,0.).r, lim=float(N/2)*S;
   if(r>lim||(r>1.5&&dot(d/r,normalize(uF.xz+1e-4))<.1)||(dentro&&textureLod(uField,p/(uHalf*2.)+.5,0.).b<.62)){ gl_Position=vec4(2.,2.,2.,0.); return; }
@@ -183,7 +187,7 @@ void main(){
     ao=mix(clamp(1.-a*.17,.32,1.),1.,smoothstep(35.,70.,z)); }
   ao=mix(1.,ao,exp(-pow(z*length(rd)*uFogD,1.35)*1.5)); // a neblina cobre a oclusão junto com o objeto
   float L=length(rd), fim=min(z*L,75.); vec3 d=rd/L; float c=max(dot(d,uSun),0.), s=0.; const int N=28;
-  for(int i=0;i<N;i++){ float t=(float(i)+j)/float(N); t*=t; vec3 w=uEye+d*fim*t; s+=shadowAt(w)*cloudSh(w.xz-uSun.xz/max(uSun.y,.1)*w.y)*exp(-max(w.y-uEye.y,0.)*.05)*2.*(float(i)+j)/float(N); }
+  for(int i=0;i<N;i++){ float t=(float(i)+j)/float(N); t*=t; vec3 w=uEye+d*fim*t; s+=sombra1(w)*cloudSh(w.xz-uSun.xz/max(uSun.y,.1)*w.y)*exp(-max(w.y-uEye.y,0.)*.05)*2.*(float(i)+j)/float(N); }
   s*=fim/float(N); o=vec4(uSunC*s*uFeixe*(.02+pow(c,5.)*.30+pow(c,28.)*.65),ao);
 }`;
 SH.blurF = `#version 300 es

@@ -53,9 +53,26 @@ const casos = {
       assert.strictEqual(pilha.length, 0, nome + ': #ifdef sem fechar'); ok = ok.join('\n'); if (/^(grass|aux)/.test(nome) && !ultra) continue; const tem = new Set([...ok.matchAll(/uniform([^;]*);/g)].flatMap(m => m[1].match(/\bu[A-Z]\w*/g) || [])); for (const u of ok.match(/\bu[A-Z]\w*/g) || []) { n++; assert(tem.has(u), `${nome}${ultra ? ' (Ultra)' : ''} usa ${u} sem declarar`); } }
     assert(n > 100);
   },
+  async 'desenho: cada bloco leva toda espiga, murcha, toco e capim, no grupo certo, e a que está caindo ainda vai inteira'() {
+    const J = await abrir(); J.roda("G.ciclo = 1; G.fim = 1; sow(null); mode = 'jogo'; now = 50; for (let i = 0; i < 9000; i++) reap(i * 7 % W, i * 13 % W, i % 5 ? 1 : 2, i % 3 * .4); parts.length = 0; R.blocos.arrumaCampo(now, .1)");
+    const ve = () => J.roda(`(() => { const { cont, pk } = R.blocos, n = [0, 0, 0, 0]; let tot = 0; for (let i = 0; i < TOTAL; i++) if (R.iA[i * 4 + 3] > 0) tot++;
+      for (let c = 0; c < CN * CN; c++) { let o = c * 1536; for (let g = 0; g < 4; g++) for (let i = 0; i < cont[c * 4 + g]; i++, o += 6) { const k = pk[o + 5], t = pk[o + 4], r = pk[o + 2] * 91.7; n[g]++; if (pk[o + 3] <= 0) return 'cova vazia'; if (g === 3 ? k !== 3 : g === 2 ? k !== 1 : g === 1 ? k !== 2 : k === 3) return 'grupo ' + g + ' com tipo ' + k; if ((g === 1 || g === 2) && (now < t + 1.5 || r - Math.floor(r) < .1)) return 'caindo ou florindo, sem a espiga'; } } return n.reduce((a, b) => a + b) === tot ? n.join() : 'faltou ' + n + ' de ' + tot; })()`);
+    const a = ve(); assert(/^\d+,0,\d+,\d+$/.test(a), a); J.roda('now += 3; R.blocos.arrumaCampo(now, .1)'); const b = ve(); assert(/^\d+,[1-9]\d*,[1-9]\d*,\d+$/.test(b), b); assert(+b.split(',')[2] > +a.split(',')[2]);
+  },
+  async 'desenho: nada que aparece na tela é cortado'() {
+    const J = await abrir(); assert.strictEqual(J.roda(`(() => { let n = 0; for (let k = 0; k < 300; k++) { const y = k * 2.4, p = Math.sin(k) * 1.5, cp = Math.cos(p), f = [Math.sin(y) * cp, Math.sin(p), -Math.cos(y) * cp], r = [Math.cos(y), 0, Math.sin(y)], u = V.cross(r, f), e = [k % 50 - 25, 2, k % 37 - 18], m = M.mul(M.persp(.98, 1.7, .06, 900), M.view(e, r, u, f)), pl = R.planos(m);
+      for (let j = 0; j < 60; j++) { const q = [0, 1, 2].map(i => e[i] + Math.sin(j * 9.1 + i * 2.3 + k) * 40), c = [0, 1, 3].map(i => m[i] * q[0] + m[4 + i] * q[1] + m[8 + i] * q[2] + m[12 + i]), tela = c[2] > 0 && Math.abs(c[0]) < c[2] && Math.abs(c[1]) < c[2]; if (tela) { n++; if (!R.visto(pl, ...q, 0)) return 'cortou um ponto visível'; } } } return n > 500 ? 'ok' : 'poucos ' + n; })()`), 'ok');
+  },
+  async 'gráficos: a resolução cai quando pesa, volta quando folga e não fica indo e voltando'() {
+    const J = await abrir(); J.roda("sow(null); show('jogo'); G.opt.qual = 'auto'; globalThis.T0 = 0; globalThis.roda = (n, ms) => { step = render = hud = retrato = () => {}; for (let i = 0; i < n; i++) loop(T0 += ms); }; roda(5, 16); roda(900, 27)"); const e = J.roda('R.scale'); assert(e < .9, 'não caiu: ' + e);
+    J.roda('roda(1500, 16.6)'); const s = J.roda('R.scale'); assert(s > e, 'não voltou'); J.roda('roda(400, 27)'); assert(J.roda('R.scale') < s); assert.strictEqual(J.roda('folga'), 2400);
+  },
   'código: sem alert, sem onclick, chaves do CSS fechadas'() {
     const d = path.join(__dirname, '..', 'v2'), css = fs.readFileSync(d + '/style.css', 'utf8'), html = fs.readFileSync(d + '/index.html', 'utf8'), js = fs.readFileSync(d + '/js/game.js', 'utf8'); let n = 0; for (const c of css) { if (c === '{') n++; if (c === '}') assert(--n >= 0, 'chave sobrando no CSS'); } assert.strictEqual(n, 0); assert(!/\son\w+\s*=/.test(html)); assert(!/\balert\(/.test(js));
     for (const m of js.matchAll(/(?:\$|on)\('([\w-]+)'(?:\)|,)/g)) { const i = m[1]; if (!/^(p-|b-$)/.test(i)) assert(html.includes(`id="${i}"`), 'o código usa #' + i + ', que não existe na página'); }
   }
 };
-(async () => { let ruim = 0; await Promise.all(Object.entries(casos).map(async ([n, f]) => { try { await f(); console.log('ok     ' + n); } catch (e) { ruim++; console.log('FALHOU ' + n + '\n       ' + e.stack.split('\n').slice(0, 4).join('\n       ')); } })); process.exit(ruim ? 1 : 0); })();
+// sem argumento, cada checagem roda no seu processo, algumas por vez; com um número, roda só aquela
+const lista = Object.entries(casos), um = process.argv[2];
+if (um !== undefined) (async () => { const [n, f] = lista[um], t = Date.now(); try { await f(); console.log(`ok     ${n} (${((Date.now() - t) / 1000).toFixed(1)} s)`); process.exit(0); } catch (e) { console.log('FALHOU ' + n + '\n       ' + e.stack.split('\n').slice(0, 4).join('\n       ')); process.exit(1); } })();
+else { let i = 0, ruim = 0; const vez = async () => { while (i < lista.length) { const k = i++; await new Promise(r => require('child_process').execFile(process.execPath, [__filename, String(k)], (e, o, err) => { if (e) ruim++; console.log((o || 'FALHOU ' + lista[k][0] + '\n' + err).trimEnd()); r(); })); } }; Promise.all(Array.from({ length: Math.max(2, Math.min(6, require('os').cpus().length >> 1)) }, vez)).then(() => process.exit(ruim ? 1 : 0)); }

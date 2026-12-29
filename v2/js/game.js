@@ -115,7 +115,6 @@ const compras = () => NOS.reduce((a, n) => a + L(n.id), 0) - Z('mofo') - Z('viva
 const PRECISA = n => (n.cap || 0) > G.season && !G.ciclo;
 const open = n => !PRECISA(n) && (!n.pai || L(n.pai) > 0);
 const kind = new Uint8Array(TOTAL); // 0 viva, 1 ceifada, 2 murcha, 3 sem espiga
-const chunkT = new Float64Array(CN * CN).fill(-9);
 let now = 0, alive = 0, planted = 1, shown = 0, growAt = -99, dim = 0, dimTo = 1, mode = 'capa', hourT = 0, coolV = 0, coolH = 0, ending = 0;
 const H0 = new Float32Array(TOTAL); let mood = 0, near = null, back = 'jogo', view = 'melhorias', standT = 0;
 const rats = [], trail = [];
@@ -193,7 +192,7 @@ function sow(saved) {
   alive = planted = 0; R.chunkAlive.fill(0); const forma = cap().s, A = G.campo.achado, circ = A?.k === 'circulo' ? A : null; const r = rng(4242);
   for (let cz = 0; cz < W; cz++) for (let cx = 0; cx < W; cx++) { const c = cz * W + cx, i = R.idx(cx, cz), x = R.iA[i * 4], z = R.iA[i * 4 + 1]; const q = r(), g = !forma(x, z), d = !g && circ && Math.hypot(x - A.x, z - A.z) < 11 && risco(x - A.x, z - A.z), h = g || d || hole(x, z) || q < .035; let k = h ? 3 : saved ? saved[c] : 0; const tuft = g && q > .45 && !(Math.hypot(x - BANCO.x, z - BANCO.z) < 1.4 || Math.hypot(x - BARN.x, z - BARN.z) < 8 || Math.hypot(x - MILL.x, z - MILL.z) < 3.2); R.iA[i * 4 + 3] = h ? (tuft ? H0[i] * .5 : d ? H0[i] : 0) : H0[i]; if (!h) planted++; if (k === 3 && !h) k = 0; kind[c] = k; if (!k) { alive++; R.chunkAlive[i >> 8]++; } R.setState(i, -99, g ? 3 : h ? 1 : k, cx, cz); }
   if (A?.k === 'espiga') { const cx = cellOf(A.x), cz = cellOf(A.z), c = cz * W + cx, i = R.idx(cx, cz); if (!kind[c]) { alive--; R.chunkAlive[i >> 8]--; } if (kind[c] < 3) planted--; kind[c] = 3; R.iA[i * 4 + 3] = 3.6; R.setState(i, -99, A.ok ? 1 : 0, cx, cz); if (!A.ok) R.chunkAlive[i >> 8]++; }
-  R.markAll(); R.upInst();
+  R.markAll();
 }
 function rebrota() { // do ano 2 em diante o campo nasce mais uma vez, em volta de você
   G.campo.safra = (G.campo.safra || 0) + 1; ending = 0; spores.length = waves.length = 0; G.campo.canto = null; sow(null); growAt = now; Snd.season(G.season); letreiro('O trigo rebrotou', 'A luz voltou com ele, e a cor já é outra.', 'Última safra deste campo, com mais espigas douradas'); save();
@@ -207,7 +206,7 @@ function around(x, z, r, fn) {
 let gained = 0;
 function reap(cx, cz, k, delay = 0) {
   const c = cz * W + cx; if (kind[c]) return; kind[c] = k; const i = R.idx(cx, cz), x = R.iA[i * 4], z = R.iA[i * 4 + 1], sorte = R.iA[i * 4 + 2] < ouro(), gold = sorte || dourado(x, z);
-  R.setState(i, now + delay, k, cx, cz); R.chunkAlive[i >> 8]--; chunkT[i >> 8] = now + delay; alive--; G.cut++; G.campo.cut = (G.campo.cut || 0) + 1;
+  R.setState(i, now + delay, k, cx, cz); R.chunkAlive[i >> 8]--; alive--; G.cut++; G.campo.cut = (G.campo.cut || 0) + 1;
   const v = val('alma') * mult() * (gold ? 15 : 1) * (now < hourT ? 3 : 1) * (G.clima === 2 ? 2 : 1); G.souls += v; G.total += v; G.campo.almas = (G.campo.almas || 0) + v; gained++;
   if (gold) { Snd.gold(); G.st.ouro++; G.campo.ouro = (G.campo.ouro || 0) + 1; if (sorte && G.ciclo >= 3) around(x, z, 1.2, (a, b, d) => reap(a, b, 1, delay + .15 + d * .2)); } const load = parts.length / 1500; if (gold || Math.random() > load) soul(x, z, delay + (k === 2 ? .5 : .2), gold);
   if (k === 1 && Math.random() < .5 - load) for (let j = 0; j < 2; j++) parts.push({ k: 2, t: -delay, l: 1 + Math.random() * .6, x, y: hgt(x, z) + .75, z, vx: (Math.random() - .5) * 1.6, vy: 1 + Math.random() * 1.2, vz: (Math.random() - .5) * 1.6, s: .02 + Math.random() * .022 });
@@ -223,7 +222,7 @@ function sporeStep() {
 }
 let venta = 0;
 function doSwing() {
-  const r = val('raio'), list = [], A = pend(); if (A?.k === 'espiga' && now - growAt > 2 && Math.hypot(A.x - aim.x, A.z - aim.z) < r + .7) { const cx = cellOf(A.x), cz = cellOf(A.z), i = R.idx(cx, cz); R.setState(i, now + .1, 1, cx, cz); R.chunkAlive[i >> 8]--; chunkT[i >> 8] = now + 2; encontrou(); swingAge = 0; swingSide = -swingSide; Snd.cut(1); return true; } around(aim.x, aim.z, r, (cx, cz, d, x, z) => list.push([d, cx, cz, x, z])); if (!list.length) return false;
+  const r = val('raio'), list = [], A = pend(); if (A?.k === 'espiga' && now - growAt > 2 && Math.hypot(A.x - aim.x, A.z - aim.z) < r + .7) { const cx = cellOf(A.x), cz = cellOf(A.z), i = R.idx(cx, cz); R.setState(i, now + .1, 1, cx, cz); R.chunkAlive[i >> 8]--; encontrou(); swingAge = 0; swingSide = -swingSide; Snd.cut(1); return true; } around(aim.x, aim.z, r, (cx, cz, d, x, z) => list.push([d, cx, cz, x, z])); if (!list.length) return false;
   list.sort((a, b) => a[0] - b[0]); const n = Math.min(val('feixe'), list.length), sp = L('esporo') ? val('chance') : 0; let bursts = 0;
   for (let i = 0; i < n; i++) { const [, cx, cz, x, z] = list[i]; reap(cx, cz, 1, .10 + i * .004); if (bursts < 6 && Math.random() < sp) { bursts++; burst(x, z, 0); } }
   if (G.clima === 4 && now > venta) { const dx = aim.x - pl.x, dz = aim.z - pl.z; if ((dx * VENTO[0] + dz * VENTO[1]) / (Math.hypot(dx, dz) || 1) > .6) { venta = now + .9; waves.push({ x: aim.x - VENTO[0] * r, z: aim.z - VENTO[1] * r, yaw: Math.atan2(VENTO[0], -VENTO[1]), half: .3, r: .6, p: .3, max: 5 + r * 2.4, a: .5, k: .5 }); Snd.rajada(); } }
@@ -353,12 +352,15 @@ function render(dt) {
   pl.y = lerp(pl.y ?? 2, hgt(pl.x, pl.z) + (mode === 'banco' ? 1.28 : 1.72), 1 - Math.exp(-dt * (mode === 'banco' ? 1.6 : 9))); const sp = Math.hypot(pl.vx, pl.vz) / 4;
   if ((palT -= dt) < 0) { palT = .5; luz(); }
   const n = partStep(dt), hr = sstep(0, 1, hourT - now) * sstep(0, 1, now - (hourT - (val('hora') || 1)));
-  R.frame({ t: now, dt, eye: [pl.x, pl.y + (calm ? 0 : Math.sin(pl.bob * 2) * .022 * (.35 + sp)), pl.z], yaw: pl.yaw, pitch: pl.pitch, aim: [aim.x, aim.z, val('raio'), aim.on], gold: ouro(), grow: growAt, fresh: c => now - chunkT[c] < 2, birds: birdsData(), objs: objetos(), canto: festa > .1 ? [G.campo.canto.x, G.campo.canto.z, festa, 1] : [0, 0, 0, 0], parts: n, waves, rats: ratsData(), papers: PAPEIS.flatMap((p, i) => p.c === G.season && !G.papeis.includes(i) ? [M.mul(M.tr(p.x, hgt(p.x, p.z), p.z), M.ry(Math.atan2(pl.x - p.x, pl.z - p.z)))] : []), flor: G.ciclo ? Math.min(.22, .10 + .04 * (G.ciclo - 1)) : aurora * .13, raj, zoom: foto ? zoom : 1, foice: FOICES[G.foice] || FOICES[0], scythe: foto || mode === 'capa' || mode === 'fim' || mode === 'banco' ? null : scytheM(), dim: dim * dim, hour: hr || 0 });
+  R.frame({ t: now, dt, eye: [pl.x, pl.y + (calm ? 0 : Math.sin(pl.bob * 2) * .022 * (.35 + sp)), pl.z], yaw: pl.yaw, pitch: pl.pitch, aim: [aim.x, aim.z, val('raio'), aim.on], gold: ouro(), grow: growAt, birds: birdsData(), objs: objetos(), canto: festa > .1 ? [G.campo.canto.x, G.campo.canto.z, festa, 1] : [0, 0, 0, 0], parts: n, waves, rats: ratsData(), papers: PAPEIS.flatMap((p, i) => p.c === G.season && !G.papeis.includes(i) ? [M.mul(M.tr(p.x, hgt(p.x, p.z), p.z), M.ry(Math.atan2(pl.x - p.x, pl.z - p.z)))] : []), flor: G.ciclo ? Math.min(.22, .10 + .04 * (G.ciclo - 1)) : aurora * .13, raj, zoom: foto ? zoom : 1, foice: FOICES[G.foice] || FOICES[0], scythe: foto || mode === 'capa' || mode === 'fim' || mode === 'banco' ? null : scytheM(), dim: dim * dim, hour: hr || 0 });
 }
+let meio = false, folga = 1200, subiu = false;
 function loop(ts) {
-  requestAnimationFrame(loop); const raw = (ts - last) / 1000; last = ts; const dt = Math.min(.05, Math.max(.001, raw)); if (busy) return; step(dt); render(dt); if (mode === 'jogo' && !foto && !G.campo.foto && now - growAt > 7 && alive > planted * .5) retrato();
+  requestAnimationFrame(loop); if ((mode === 'arvore' || mode === 'ajustes' || mode === 'papel') && (meio = !meio)) return; // atrás de um menu escurecido, metade dos quadros basta
+  const raw = (ts - last) / 1000; last = ts; const dt = Math.min(.05, Math.max(.001, raw)); if (busy) return; step(dt); render(dt); if (mode === 'jogo' && !foto && !G.campo.foto && now - growAt > 7 && alive > planted * .5) retrato();
   if ((uiT -= dt) < 0) { uiT = .1; hud(); }
-  if ((G.opt.qual === 'auto' || G.opt.qual === '3') && mode === 'jogo' && raw < .3) { slow = lerp(slow, raw, .02); if (++seenF > 150 && slow > (R.q > 2 ? .0185 : .0235)) { seenF = 0; slow = .016; if (R.q > 2) { if (R.scale > .62) R.scale -= .12; } /* o Ultra só abre mão de resolução */ else if (R.q > 1) R.quality(1); else if (R.scale > .62) R.scale -= .14; else if (R.q) R.quality(0); } }
+  if ((G.opt.qual === 'auto' || G.opt.qual === '3') && mode === 'jogo' && raw < .3) { slow = lerp(slow, raw, .02); if (++seenF > 150 && slow > (R.q > 2 ? .0185 : .0235)) { seenF = 0; slow = .016; if (subiu) { subiu = false; folga = Math.min(folga * 2, 20000); } if (R.q > 2) { if (R.scale > .62) R.scale -= .12; } /* o Ultra só abre mão de resolução */ else if (R.q > 1) R.quality(1); else if (R.scale > .62) R.scale -= .14; else if (R.q) R.quality(0); }
+    else if (seenF > folga && R.scale < .99 && slow < .0172) { R.scale = Math.min(1, R.scale + (R.q > 2 ? .12 : .14)); seenF = 0; subiu = true; } } // sobrou folga: devolve a nitidez; se pesar outra vez, espera o dobro antes de tentar de novo
 }
 
 // ---------- interface ----------
