@@ -354,7 +354,7 @@ function render(dt) {
   const n = partStep(dt), hr = sstep(0, 1, hourT - now) * sstep(0, 1, now - (hourT - (val('hora') || 1)));
   R.frame({ t: now, dt, eye: [pl.x, pl.y + (calm ? 0 : Math.sin(pl.bob * 2) * .022 * (.35 + sp)), pl.z], yaw: pl.yaw, pitch: pl.pitch, aim: [aim.x, aim.z, val('raio'), aim.on], gold: ouro(), grow: growAt, birds: birdsData(), objs: objetos(), canto: festa > .1 ? [G.campo.canto.x, G.campo.canto.z, festa, 1] : [0, 0, 0, 0], parts: n, waves, rats: ratsData(), papers: PAPEIS.flatMap((p, i) => p.c === G.season && !G.papeis.includes(i) ? [M.mul(M.tr(p.x, hgt(p.x, p.z), p.z), M.ry(Math.atan2(pl.x - p.x, pl.z - p.z)))] : []), flor: G.ciclo ? Math.min(.22, .10 + .04 * (G.ciclo - 1)) : aurora * .13, raj, zoom: foto ? zoom : 1, foice: FOICES[G.foice] || FOICES[0], scythe: foto || mode === 'capa' || mode === 'fim' || mode === 'banco' ? null : scytheM(), dim: dim * dim, hour: hr || 0 });
 }
-let ultraFalhou = () => { }, meio = false;
+const CELULAR = matchMedia('(pointer:coarse)').matches; let ultraFalhou = () => { }, meio = false;
 // ---------- ritmo: média de blocos de 120 quadros jogados; o que acontece ao abrir e fechar menus não conta ----------
 let media = 0, soma = 0, nq = 0, pula = 10, bons = 0, folga = 1200, subiu = false, partida = null, teto = 0, bom = 9;
 function zeraRitmo() { media = soma = nq = bons = teto = 0; pula = 10; folga = 1200; subiu = false; partida = null; bom = 9; }
@@ -369,16 +369,17 @@ function contador(ts) { // quadros do último segundo, debaixo do progresso
 }
 function menos() { // um degrau mais leve; falso quando já está no mais leve
   if (R.q > 2 || R.q < 2) { const p = R.q > 2 ? .12 : .14; if (R.scale > .65) { R.scale = Math.max(.64, R.scale - p); return true; } } // o Ultra só abre mão de resolução
+  if (R.q > 2 && CELULAR && !R.leve) { R.leve = true; return true; } // último degrau no celular: espigas detalhadas só bem perto
   if (R.q > 2 || !R.q) return false; R.quality(R.q - 1); return true;
 }
 function regula() {
   const lim = R.q > 2 ? .0185 : .0235; if (teto) { if (media > lim && media < teto * 1.25) return; teto = 0; }
   if (media > lim) { bons = 0; if (subiu) { subiu = false; folga = Math.min(folga * 2, 20000); } partida ||= { m: media, q: R.q, s: R.scale }; if (menos() || partida.fim) return; partida.fim = true;
-    if (media > partida.m * .9 && bom > lim) { R.quality(partida.q); R.scale = partida.s; teto = partida.m; partida = null; } } // aliviar não adiantou: quem limita é o aparelho (economia de energia, por exemplo). Devolve a nitidez, a não ser que ele já tenha rodado liso nesta sessão
+    if (media > partida.m * .9 && bom > lim) { R.quality(partida.q); R.scale = partida.s; R.leve = false; teto = partida.m; partida = null; } } // aliviar não adiantou: quem limita é o aparelho (economia de energia, por exemplo). Devolve a nitidez, a não ser que ele já tenha rodado liso nesta sessão
   else { partida = null; bons += 120; if (bons >= folga && R.scale < .99 && media < .0172) { R.scale = Math.min(1, R.scale + (R.q > 2 ? .12 : .14)); bons = 0; subiu = true; } } // sobrou folga: sobe um degrau; se pesar outra vez, espera o dobro
 }
 function loop(ts) {
-  requestAnimationFrame(loop); if ((mode === 'arvore' || mode === 'ajustes' || mode === 'papel') && (meio = !meio)) return; // atrás de um menu escurecido, metade dos quadros basta
+  requestAnimationFrame(loop); if (!CELULAR && (mode === 'arvore' || mode === 'ajustes' || mode === 'papel') && (meio = !meio)) return; // atrás de um menu escurecido, metade dos quadros basta. No celular não: com a folga a placa baixa a velocidade e demora a voltar
   const raw = (ts - last) / 1000; last = ts; const dt = Math.min(.05, Math.max(.001, raw)); if (busy) return; step(dt); render(dt); if (R.ruim && R.q === 3) ultraFalhou(); if (mode === 'jogo' && !foto && !G.campo.foto && now - growAt > 7 && alive > planted * .5) retrato();
   if ((uiT -= dt) < 0) { uiT = .1; hud(); }
   medir(raw); contador(ts);
@@ -412,7 +413,7 @@ function tree() {
   const n = sel, l = L(n.id), full = l >= n.max, b = $('f-comprar'); $('ficha').querySelector('h3').textContent = n.n; $('f-desc').textContent = n.d; $('f-efeito').textContent = full ? n.t(n.f(l)) : `${n.t(n.f(l))} → ${n.t(n.f(l + 1))}`;
   b.disabled = !can(n); b.textContent = full ? 'Completo' : PRECISA(n) ? `Chega no capítulo ${n.cap + 1}` : !open(n) ? `Precisa de ${NO[n.pai].n}` : `${fmt(cost(n))} almas`;
 }
-function show(m) { mode = m; for (const i of ['arvore', 'ajustes', 'fim', 'papel', 'banco']) $(i).hidden = i !== m; $('hud').hidden = m !== 'jogo'; $('titulo').hidden = m !== 'jogo'; if (m === 'ajustes' && G.opt.qual === '3' && media) { $('m-qual').textContent = `Ultra a ${Math.round(1 / media)} quadros por segundo, com ${Math.round(R.scale * 100)}% da resolução`; $('m-qual').hidden = false; } inp.hold = false; inp.keys = {}; if (m === 'arvore') { aba(view); const r = $('rolo'); r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2; r.scrollTop = r.scrollHeight; } document.activeElement?.blur?.(); prende(); }
+function show(m) { mode = m; for (const i of ['arvore', 'ajustes', 'fim', 'papel', 'banco']) $(i).hidden = i !== m; $('hud').hidden = m !== 'jogo'; $('titulo').hidden = m !== 'jogo'; if (m !== 'jogo') $('titulo').classList.remove('vai'); if (m === 'ajustes' && G.opt.qual === '3' && media) { $('m-qual').textContent = `Ultra a ${Math.round(1 / media)} quadros por segundo, com ${Math.round(R.scale * 100)}% da resolução`; $('m-qual').hidden = false; } inp.hold = false; inp.keys = {}; if (m === 'arvore') { aba(view); const r = $('rolo'); r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2; r.scrollTop = r.scrollHeight; } document.activeElement?.blur?.(); prende(); }
 // no computador o mouse fica preso ao campo e vira a cabeça; nas telas com botões ele se solta
 const preso = () => document.pointerLockElement === $('cena'), livreOlhar = () => (mode === 'jogo' && !foto) || mode === 'banco';
 function prende() {
@@ -546,7 +547,7 @@ function wire() {
   $('cena').addEventListener('webglcontextlost', () => { if (G.opt.qual !== '3' || perdeu) return; perdeu = true; save(); sinal(1); location.reload(); }); // a placa desistiu: reabre no Alto
   ultraFalhou = () => { cai(); ql(); save(); };
   const ql = () => { // se o Ultra derrubar a página, a marca que ele deixa faz a próxima abertura voltar ao Alto
-    const v = G.opt.qual; R.scale = 1; zeraRitmo(); if (v === '3') sinal(1); const n = R.quality(v === 'auto' ? (fone ? 1 : 2) : +v); if (v === '3') { clearTimeout(espera); if (n === 3) espera = setTimeout(() => sinal(0), fone ? 20000 : 5000); else cai(); }
+    const v = G.opt.qual; R.scale = 1; R.leve = false; zeraRitmo(); if (v === '3') sinal(1); const n = R.quality(v === 'auto' ? (fone ? 1 : 2) : +v); if (v === '3') { clearTimeout(espera); if (n === 3) espera = setTimeout(() => sinal(0), fone ? 20000 : 5000); else cai(); }
     if (R.ceuMudou) R.skyNow(raf); };
   let caiu = false; try { caiu = !!localStorage.getItem(MARCA); } catch { /* sem armazenamento */ } if (caiu && o.qual === '3') { o.qual = '2'; aviso('O Ultra não terminou de abrir da última vez, então o jogo voltou ao Alto.'); } sinal(0);
   const vf = () => { $('fps').hidden = !o.fps; }; $('v-fps').checked = !!o.fps; vf(); $('v-fps').addEventListener('change', () => { G.opt.fps = o.fps = $('v-fps').checked ? 1 : 0; vf(); save(); });
