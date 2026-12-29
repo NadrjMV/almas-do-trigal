@@ -5,7 +5,7 @@ Dois jogos 3D calmos de ceifar trigo, feitos para o navegador (WebGL2 e Web Audi
 **Jogar:** https://nadrjmv.github.io/almas-do-trigal/
 
 - `v1/`: Almas do Trigal, um campo e quatro estações
-- `v2/`: Almas do Trigal II, cinco capítulos, raízes permanentes, papéis, diário, cinco anos que mudam o campo, foices e modo foto
+- `v2/`: Almas do Trigal II, cinco capítulos, raízes permanentes, papéis, diário, cinco anos que mudam o campo, tempo diferente em cada campo, achados raros, foices e modo foto
 - `baixar/almas-do-trigal.zip`: os dois jogos para rodar sem instalar nada
 
 ## Jogar baixado

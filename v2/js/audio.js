@@ -165,6 +165,7 @@ const Snd = (() => {
     chuva(v) { if (ac && amb) amb.chuva.gain.setTargetAtTime(v * .022, ac.currentTime, 2.2); },
     rajada() { if (gate('r', 2)) return; swish(190, 620, 4.5, .20); },
     page() { if (gate('p', .3)) return; swish(2600, 900, .3, .06); const c = chord || { v: C.D[1], tr: 0 }; [3, 2, 1].forEach((k, i) => hit('piano', c.v[k] + c.tr + 12, ac.currentTime + .1 + i * .16, .16, 0, fx, 1)); },
+    piano() { if (gate('pi', 4)) return; const c = chord || { v: C.D[1], tr: 0 }; [[0, 0], [2, .32], [3, .64], [1, 1.15], [2, 1.47], [3, 1.95], [2, 2.6], [0, 3.1]].forEach(([k, t], i) => hit('piano', c.v[k] + c.tr + 12, ac.currentTime + .1 + t, .24 - i * .012, 0, fx, 1.1)); },
     nibble() { if (gate('n', .5)) return; swish(3200, 2200, .06, .028, rnd(-.6, .6)); },
     pause(p) { if (ac) p ? ac.suspend() : ac.resume(); },
     cut(n) { if (gate('c', .09)) return; swish(1500, 3800, .24, .10, rnd(-.25, .25)); if (n && !gate('cn', .17)) hit('harp', tone(12), ac.currentTime + .03, .15 + Math.min(.10, n * .003), rnd(-.4, .4), fx, .7); },

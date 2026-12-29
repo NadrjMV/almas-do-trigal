@@ -33,7 +33,7 @@ vec3 fogged(vec3 c, vec3 w){
 SH.wheatV = SH.common + `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aM;
 layout(location=3) in vec4 iA; layout(location=4) in vec2 iS;
-uniform vec4 uAim; uniform float uGold, uGrow, uFar, uFlor, uRaj; uniform vec3 uW1,uW2,uW3,uStem,uGr;
+uniform vec4 uAim, uCanto; uniform float uGold, uGrow, uFar, uFlor, uRaj; uniform vec3 uW1,uW2,uW3,uStem,uGr;
 out vec3 vC; out vec3 vN; out vec3 vW; out vec3 vK;
 void main(){
   float rnd=iA.z, h=iA.w, dead=iS.y, age=dead>.5?max(0.,uT-iS.x):0.;
@@ -58,7 +58,7 @@ void main(){
   bv+=wd*uRaj*(.55+.35*g1)*(1.-rot);
   bv+=rd*rot*(2.0+1.3*fract(rnd*131.));
   vec2 away=iA.xy-uEye.xz; float ad=length(away);
-  bv+=away/max(ad,.01)*smoothstep(1.15,.25,ad)*1.7*(1.-rot);
+  bv+=away/max(ad,.01)*smoothstep(1.15,.25,ad)*1.7*(1.-rot)*step(h,2.);
   float k=max(length(bv),.001); vec2 d=bv/k; vec2 q=vec2(-d.y,d.x);
   float a=k*p.y, ca=cos(a), sa=sin(a);
   float l=dot(p.xz,d), m=dot(p.xz,q);
@@ -67,6 +67,7 @@ void main(){
   float nl=dot(n.xz,d), nm=dot(n.xz,q);
   n=vec3(d.x*(nl*ca+n.y*sa)+q.x*nm, n.y*ca-nl*sa, d.y*(nl*ca+n.y*sa)+q.y*nm);
   o*=h*(1.-.22*rot)*vec3(mix(.4,1.,grow),grow,mix(.4,1.,grow));
+  if(h>2.) o.xz*=1.7;
   if(flor) o*=.55*fl;
   float glow=0.;
   if(dead>.5&&dead<1.5&&age>0.&&aP.y>.13){
@@ -103,7 +104,9 @@ void main(){
   if(alive&&!flor&&part>1.5){
     float ins=smoothstep(uAim.z,uAim.z*.72,distance(iA.xy,uAim.xy))*uAim.w;
     em+=uW3*ins*(.16+.30*v);
-    if(rnd<uGold) em+=vec3(1.9,1.25,.35)*(.55+.35*sin(uT*2.4+rnd*9000.))*(.4+v);
+    if(h>2.) em+=vec3(1.5,1.,.30)*(.42+.14*sin(uT*1.6))*(.3+v);
+    if(distance(iA.xy,uCanto.xy)<uCanto.z){col*=vec3(1.,.62,.22);em+=vec3(.95,.46,.05)*(.42+.20*sin(uT*2.+rnd*900.))*(.4+v);}
+    else if(rnd<uGold) em+=vec3(1.9,1.25,.35)*(.55+.35*sin(uT*2.4+rnd*9000.))*(.4+v);
   }
   if(!alive&&dead<1.5) em+=vec3(.20,.70,.60)*glow*.8*(.35+.65*v);
   if(rot>0.) em+=vec3(.20,.045,.16)*rot*(1.-rot)*1.3;
@@ -276,7 +279,7 @@ void main(){
 SH.skyV = `#version 300 es
 precision highp float; out vec2 vN; void main(){ vN=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); gl_Position=vec4(vN,.99999,1.); }`;
 SH.skyF = `#version 300 es
-precision highp float; in vec2 vN; out vec4 o; uniform sampler2D uA,uB; uniform float uMix,uNight,uEcl; uniform vec3 uF,uR,uU,uSun,uSunC,uFog; uniform vec2 uTan;
+precision highp float; in vec2 vN; out vec4 o; uniform sampler2D uA,uB; uniform float uMix,uNight,uEcl,uNev; uniform vec3 uF,uR,uU,uSun,uSunC,uFog; uniform vec2 uTan;
 void main(){
   vec3 d=normalize(uF+uR*vN.x*uTan.x+uU*vN.y*uTan.y); float el=max(asin(clamp(d.y,-1.,1.)),0.);
   vec2 u=vec2(atan(d.x,-d.z)/6.2831853+.5,pow(el/1.5707963,.625));
@@ -286,6 +289,7 @@ void main(){
   if(uNight>.5){ vec3 r=normalize(cross(uSun,vec3(0.,1.,0.))); vec2 m=vec2(dot(d,r),d.y-uSun.y)*40.; disc*=.72+.28*sin(m.x*3.+sin(m.y*4.)*1.5); }
   c+=mix(uSunC*5.,vec3(1.5,1.6,1.7),uNight)*disc*vis*(1.-uEcl);
   if(uEcl>.01){ float a=acos(clamp(s,-1.,1.)); vec3 r=normalize(cross(uSun,vec3(0.,1.,0.))), k=cross(r,uSun); float th=atan(dot(d,k),dot(d,r)); float ray=.75+.25*sin(th*7.+1.)*sin(th*3.); c+=uSunC*uEcl*step(.055,a)*(exp(-(a-.055)*42.)*2.4+exp(-(a-.055)*9.)*.35*ray); c=mix(c,vec3(.006,.004,.006),smoothstep(.0575,.055,a)*uEcl); }
+  c=mix(c,uFog,uNev*exp(-max(d.y,0.)*2.6));
   c=mix(c,uFog,smoothstep(.02,-.03,d.y)); o=vec4(c,1.);
 }`;
 
