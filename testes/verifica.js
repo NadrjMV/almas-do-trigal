@@ -64,8 +64,14 @@ const casos = {
       for (let j = 0; j < 60; j++) { const q = [0, 1, 2].map(i => e[i] + Math.sin(j * 9.1 + i * 2.3 + k) * 40), c = [0, 1, 3].map(i => m[i] * q[0] + m[4 + i] * q[1] + m[8 + i] * q[2] + m[12 + i]), tela = c[2] > 0 && Math.abs(c[0]) < c[2] && Math.abs(c[1]) < c[2]; if (tela) { n++; if (!R.visto(pl, ...q, 0)) return 'cortou um ponto visível'; } } } return n > 500 ? 'ok' : 'poucos ' + n; })()`), 'ok');
   },
   async 'gráficos: a resolução cai quando pesa, volta quando folga e não fica indo e voltando'() {
-    const J = await abrir(); J.roda("sow(null); show('jogo'); G.opt.qual = 'auto'; globalThis.T0 = 0; globalThis.roda = (n, ms) => { step = render = hud = retrato = () => {}; for (let i = 0; i < n; i++) loop(T0 += ms); }; roda(5, 16); roda(900, 27)"); const e = J.roda('R.scale'); assert(e < .9, 'não caiu: ' + e);
-    J.roda('roda(1500, 16.6)'); const s = J.roda('R.scale'); assert(s > e, 'não voltou'); J.roda('roda(400, 27)'); assert(J.roda('R.scale') < s); assert.strictEqual(J.roda('folga'), 2400);
+    const J = await abrir(); J.roda("sow(null); show('jogo'); G.opt.qual = 'auto'; globalThis.T0 = 0; globalThis.roda = (n, ms) => { step = render = hud = retrato = () => {}; for (let i = 0; i < n; i++) loop(T0 += ms); }; globalThis.pesa = n => { for (let i = 0; i < n; i++) loop(T0 += 12 + 24 * R.scale ** 2 * (R.q + 1) / 3); }; roda(5, 16); pesa(1500)"); const e = J.roda('R.scale'); assert(e < .9, 'não caiu: ' + e);
+    J.roda('roda(1500, 16.6)'); const s = J.roda('R.scale'); assert(s > e, 'não voltou'); J.roda('pesa(400)'); assert(J.roda('R.scale') < s); assert.strictEqual(J.roda('folga'), 2400);
+  },
+  async 'gráficos: limite do aparelho não tira nitidez, e abrir Ajustes não mexe na medida'() {
+    const J = await abrir(); J.roda("sow(null); show('jogo'); G.opt.qual = 'auto'; zeraRitmo(); step = render = hud = retrato = () => {}; globalThis.T0 = 0; globalThis.roda = (n, ms) => { for (let i = 0; i < n; i++) loop(T0 += ms); }; R.quality(2); R.scale = 1; roda(4000, 33.3)");
+    assert.strictEqual(J.roda('R.scale'), 1); assert.strictEqual(J.roda('R.q'), 2); assert(Math.abs(J.roda('media') - .0333) < .0005); J.roda('roda(400, 16.6)'); const m = J.roda('media'); assert(Math.abs(m - .0166) < .0005);
+    J.roda("for (let k = 0; k < 40; k++) { show('ajustes'); roda(20, 16.6); show('jogo'); loop(T0 += 180); roda(14, 16.6); }"); assert(Math.abs(J.roda('media') - m) < .0005, 'a medida andou'); assert.strictEqual(J.roda('R.scale'), 1);
+    J.roda("globalThis.pesa = n => { for (let i = 0; i < n; i++) loop(T0 += 12 + 24 * R.scale ** 2 * (R.q + 1) / 3); }; pesa(5000)"); assert(J.roda('media') < .0235, 'peso de verdade não foi aliviado');
   },
   'código: sem alert, sem onclick, chaves do CSS fechadas'() {
     const d = path.join(__dirname, '..', 'v2'), css = fs.readFileSync(d + '/style.css', 'utf8'), html = fs.readFileSync(d + '/index.html', 'utf8'), js = fs.readFileSync(d + '/js/game.js', 'utf8'); let n = 0; for (const c of css) { if (c === '{') n++; if (c === '}') assert(--n >= 0, 'chave sobrando no CSS'); } assert.strictEqual(n, 0); assert(!/\son\w+\s*=/.test(html)); assert(!/\balert\(/.test(js));
