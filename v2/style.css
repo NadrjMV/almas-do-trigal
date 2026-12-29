@@ -171,3 +171,7 @@ kbd{font:inherit;font-size:14px;opacity:.75;margin-left:4px}
 .carta p span,#lista p span,#achados p span{display:block;text-wrap:balance}
 .carta{width:min(560px,100%)}
 .carta p{font-size:clamp(19px,5vw,23px)}
+#versao{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:16px}
+#versao p{flex:1 1 180px;margin:0}
+#capa #b-nova{margin-top:4px;min-height:48px;font-size:18px}
+#nova{margin-left:10px;padding:2px 10px;border-radius:12px;background:var(--alma);color:#0d2b27;font:700 15px/20px "Alegreya Sans",sans-serif;text-shadow:none}

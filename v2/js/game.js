@@ -443,6 +443,27 @@ function raizes() {
 }
 function plantar(r) { if (Z(r.id) >= r.max || G.sem < rcost(r)) return; G.sem -= rcost(r); G.raiz[r.id] = Z(r.id) + 1; if (back !== 'fim') { if (r.id === 'mofo') { G.lv.esporo = 1; } if (r.id === 'viva') G.lv.viva = 1; } Snd.buy(); save(); aba('raizes'); }
 function papeis() { $('lista').replaceChildren(...PAPEIS.map((p, i) => { const e = document.createElement('article'), h = document.createElement('h3'), t = document.createElement('p'), ok = G.papeis.includes(i); e.className = ok ? '' : 'falta'; h.textContent = ok ? p.t : 'Ainda no campo'; if (ok) versos(t, p.b); else t.textContent = `Capítulo ${p.c + 1}`; e.append(h, t); return e; })); }
+// ---------- atualização: compara a versão aberta com a publicada e troca com um toque ----------
+function atualizador() {
+  if (!/^https?:$/.test(location.protocol)) return; // aberto do zip: não há de onde atualizar
+  const { versao: minha, quando } = document.documentElement.dataset; let nova = null, ocupado = false; if (!minha) return;
+  const diz = t => { $('m-versao').textContent = t; if (!$('b-nova').hidden) { $('capa-nova').textContent = t; $('capa-nova').hidden = false; } };
+  const procura = async manual => {
+    if (ocupado) return; if (manual) diz('Procurando');
+    try { const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json(); if (!/^\w{6,40}$/.test(j.v)) throw 0; nova = j.v === minha ? null : j; }
+    catch { if (manual) diz('Sem conexão com o site. Tente de novo daqui a pouco.'); return; }
+    $('nova').hidden = $('b-nova').hidden = !nova; $('b-atualizar').textContent = nova ? 'Atualizar agora' : 'Procurar atualização'; $('b-atualizar').classList.toggle('forte', !!nova);
+    if (nova) diz('Saiu uma versão nova. Seu progresso continua.'); else { $('capa-nova').hidden = true; $('m-versao').textContent = (manual ? 'Você já está na mais nova, de ' : 'Versão de ') + quando; }
+  };
+  const troca = async () => {
+    if (ocupado || busy) return; ocupado = true; diz('Atualizando'); save();
+    try { const alvo = location.pathname + '?v=' + nova.v, [a] = await Promise.all([alvo, location.pathname].map(async u => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw 0; return r.text(); })); if (!a.includes(`data-versao="${nova.v}"`)) { ocupado = false; diz('A versão nova ainda está chegando ao site. Tente de novo em um minuto.'); return; } location.replace(alvo); }
+    catch { ocupado = false; diz('A atualização não baixou. Verifique a internet e tente de novo.'); }
+  };
+  $('versao').hidden = false; $('m-versao').textContent = 'Versão de ' + quando; $('b-atualizar').addEventListener('click', () => nova ? troca() : procura(true)); $('b-nova').addEventListener('click', troca);
+  if (new URLSearchParams(location.search).get('v') === minha) { history.replaceState(null, '', location.pathname); $('capa-nova').textContent = 'Jogo atualizado. Seu progresso está aqui.'; $('capa-nova').hidden = false; }
+  else procura(); document.addEventListener('visibilitychange', () => { if (!document.hidden) procura(); }); setInterval(() => { if (!document.hidden) procura(); }, 300000);
+}
 const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt !== undefined) e.textContent = txt; if (cls) e.className = cls; return e; };
 const versos = (e, t) => { e.replaceChildren(...t.split('\n').map(v => el('span', v))); return e; };
 const tempo = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
@@ -525,6 +546,7 @@ function wire() {
   let caiu = false; try { caiu = !!localStorage.getItem(MARCA); } catch { /* sem armazenamento */ } if (caiu && o.qual === '3') { o.qual = '2'; aviso('O Ultra não terminou de abrir da última vez, então o jogo voltou ao Alto.'); } sinal(0);
   $('v-qual').value = o.qual; $('v-qual').addEventListener('change', async () => { G.opt.qual = $('v-qual').value; aviso(G.opt.qual === '3' ? 'Preparando o Ultra' : ''); await raf(); await raf(); aviso(''); ql(); save(); }); ql();
   on('b-jogar', () => { Snd.setVol(G.opt.m, G.opt.f); Snd.start(G.season); $('capa').classList.add('sai'); setTimeout(() => { $('capa').hidden = true; }, 1400); if (!alive && G.season === CAPS.length - 1 && !G.fim && !G.pago) { ending = now || .01; adeus = 1; show('jogo'); } else if (!alive && falta()) { show('jogo'); rebrota(); } else if (!alive && pend() && !G.pago) { ending = now || .01; show('jogo'); } else if (!alive) { mode = 'jogo'; finish(); } else { show('jogo'); setTimeout(abertura, 1500); } });
+  atualizador();
   document.addEventListener('visibilitychange', () => { save(); Snd.pause(document.hidden); inp.hold = false; }); addEventListener('pagehide', save); setInterval(save, 10000);
 }
 
