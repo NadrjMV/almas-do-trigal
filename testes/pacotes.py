@@ -4,7 +4,7 @@
 import os, re, zipfile
 
 def arquivos(pasta):
-    return sorted(os.path.join(d, f).replace(os.sep, '/') for d, _, fs in os.walk(pasta) for f in fs)
+    return sorted(os.path.join(d, f).replace(os.sep, '/') for d, _, fs in os.walk(pasta) for f in fs if f != 'teste.html')
 
 def grava(destino, itens):
     os.makedirs(os.path.dirname(destino), exist_ok=True)

@@ -28,10 +28,14 @@ O progresso fica salvo no navegador de cada aparelho. Dá para levá-lo a outro 
 
 A tecla P (ou Ajustes, Modo foto) abre o modo foto.
 
+## Código
+
+O código fica em `fonte/js`. `node testes/versao.js` junta tudo em `v2/jogo.js`, o arquivo que vai ao ar, e cria `v2/teste.html`, uma versão aberta para testar no computador, com progresso separado.
+
 ## Checagens
 
 `node testes/verifica.js` confere salvamento, caminhos e segunda safra. `node testes/ritmo.js 1 2 5` mede a duração dos campos com um jogador automático (semente, ano, campos).
 
 `python testes/pacotes.py` monta o zip para baixar e o zip do itch.io (em `divulgacao/`, fora do repositório).
 
-O jogo está em português e inglês: os textos ficam em `v2/js/idioma.js`. O endereço do botão "O que achou do jogo?" é a constante `OPINIAO`, no começo de `v2/js/game.js`; vazia, o botão não aparece.
+O jogo está em português e inglês: os textos ficam em `fonte/js/idioma.js`. O endereço do botão "O que achou do jogo?" é a constante `OPINIAO`, no começo de `fonte/js/game.js`; vazia, o botão não aparece.

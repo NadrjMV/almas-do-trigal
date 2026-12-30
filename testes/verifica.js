@@ -81,7 +81,7 @@ const casos = {
     const J = await abrir(); J.roda("sow(null); show('jogo')"); const c = J.el('titulo').classList, tirou = []; c.remove = x => tirou.push(x); J.roda("show('arvore')"); assert(tirou.includes('vai')); tirou.length = 0; J.roda("show('jogo')"); assert(!tirou.includes('vai'));
   },
   async 'idioma: toda frase do jogo e da página tem inglês, com os mesmos encaixes'() {
-    const J = await abrir({ lingua: 'en-US' }); assert.strictEqual(J.roda('IDIOMA'), 'en'); const D = JSON.parse(J.roda('JSON.stringify(INGLES)')), falta = new Set(), le = f => fs.readFileSync(path.join(__dirname, '..', 'v2', f), 'utf8'), js = le('js/game.js').replace(/^\s*\/\/.*$/gm, ''), html = le('index.html');
+    const J = await abrir({ lingua: 'en-US' }); assert.strictEqual(J.roda('IDIOMA'), 'en'); const D = JSON.parse(J.roda('JSON.stringify(INGLES)')), falta = new Set(), le = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), js = le('fonte/js/game.js').replace(/^\s*\/\/.*$/gm, ''), html = le('v2/index.html');
     const quer = t => { if (!Object.hasOwn(D, t)) falta.add(t); }, solta = t => t.replace(/\\n/g, '\n');
     for (const [, t] of js.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) if (/[à-úÀ-Ú]/.test(t) && t !== 'Português') quer(solta(t));
     for (const [, t] of js.matchAll(/TX\('((?:[^'\\]|\\.)*)'/g)) quer(solta(t));
@@ -91,14 +91,33 @@ const casos = {
     for (const t of J.roda('[...faltas]')) falta.add(t); assert.deepStrictEqual([...falta], []); assert.strictEqual(J.roda('fmt(1234)'), '1,234'); assert.strictEqual(J.roda('CAPS[0].t'), 'The Clearing');
     const K = await abrir(); assert.strictEqual(K.roda('fmt(1234)'), '1.234'); assert.strictEqual(K.roda('CAPS[0].t'), 'O roçado'); const O = await abrir({ lingua: 'en-US', outros: { 'almas-idioma': 'pt' } }); assert.strictEqual(O.roda('IDIOMA'), 'pt', 'a escolha da pessoa vale mais que a do navegador');
   },
+  'fechado: o arquivo publicado é o da fonte e não deixa nada do jogo à mostra'() {
+    const vm = require('vm'), { fechado } = require('./monta.js'), js = fs.readFileSync(path.join(__dirname, '..', 'v2', 'jogo.js'), 'utf8').replace(/\r\n/g, '\n'); assert.strictEqual(js, fechado(), 'rode node testes/versao.js antes de publicar');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'v2', 'index.html'), 'utf8'); assert.strictEqual((html.match(/<script/g) || []).length, 1); assert(/<script src="jogo\.js/.test(html));
+    const c = vm.createContext({ document: { getElementById: () => ({}), documentElement: { dataset: {} }, querySelectorAll: () => [] }, matchMedia: () => ({ matches: false }), location: { href: 'https://a.b/' }, navigator: { language: 'pt' }, requestAnimationFrame() { }, setTimeout() { }, addEventListener() { }, performance, URL, console }); c.window = c; const antes = Object.keys(c).join(); vm.runInContext(js, c);
+    assert.strictEqual(Object.keys(c).join(), antes); for (const n of ['G', 'NOS', 'SAVE', 'TX', 'R', 'Snd', 'save', 'step']) assert.strictEqual(vm.runInContext('typeof ' + n, c), 'undefined', n + ' está à mostra');
+    for (const t of ['Math.random = () => 0', 'JSON.stringify = 1', 'Array.prototype.push = 1', 'Object.prototype.feixe = 10']) assert.throws(() => vm.runInContext("'use strict';" + t, c), t);
+  },
+  async 'selo: progresso mexido volta ao último bom, e o recusado não se perde'() {
+    const chave = 'x', S = 'almas-do-trigal-2', J = await abrir({ chave }); J.roda("sow(null); mode = 'jogo'; for (let i = 0; i < 500; i++) reap(i % W, 150 + (i / W | 0), 1); save()"); const bom = J.guarda.get(S), almas = J.roda('G.souls'); assert(/,"selo":"[0-9a-f]{32}"\}$/.test(bom)); JSON.parse(bom);
+    const K = await abrir({ chave, save: bom }); assert.strictEqual(K.roda('G.souls'), almas); assert.strictEqual(K.roda('recusou'), false); assert.strictEqual(K.guarda.get(S + '-bom'), bom);
+    for (const ruim of [bom.replace(/"souls":\d+/, '"souls":999'), bom.replace(/"feixe":\d+|"lv":\{/, '"lv":{"feixe":10').replace('10"', '10,"'), bom.slice(0, 900), 'nada']) { assert.notStrictEqual(ruim, bom); const N = await abrir({ chave, save: ruim, outros: { [S + '-bom']: bom } }); assert.strictEqual(N.roda('G.souls'), almas); assert.strictEqual(N.roda('recusou'), true); assert.strictEqual(N.guarda.get(S + '-recusado'), ruim); }
+  },
+  async 'selo: progresso de antes do selo continua, a não ser com números impossíveis'() {
+    const chave = 'x', J = await abrir(); J.roda("sow(null); mode = 'jogo'; for (let i = 0; i < 9000; i++) reap(i % W, 100 + (i / W | 0), 1); save()"); const s = J.guarda.get('almas-do-trigal-2'); assert(!/selo/.test(s)); const K = await abrir({ chave, save: s }); assert.strictEqual(K.roda('G.souls'), J.roda('G.souls'));
+    for (const f of [o => { o.souls = 1e15; }, o => { o.souls = o.total = 1e15; }, o => { o.sem = 1e4; }, o => { o.ciclo = 3; }, o => { for (const k of ['feixe', 'ritmo', 'raio', 'alma']) o.lv[k] = 8; }, o => { o.raiz = { dobro: 8, bolsa: 6, toque: 6 }; }]) { const o = JSON.parse(s); f(o); const N = await abrir({ chave, save: JSON.stringify(o) }); assert.strictEqual(N.roda('G.souls'), 0, String(f)); assert(N.roda('recusou')); }
+  },
+  async 'selo: número impossível no meio do jogo não é salvo'() {
+    const J = await abrir({ chave: 'x' }); J.roda("sow(null); mode = 'jogo'; save()"); const s = J.guarda.get('almas-do-trigal-2'); J.roda('G.souls = 1e15; save()'); assert.strictEqual(J.guarda.get('almas-do-trigal-2'), s); assert(J.roda('recarregou === true')); assert.throws(() => J.roda("'use strict'; NO.feixe.f = () => 1e9"));
+  },
   async 'opinião: sem endereço o botão não aparece, e só https entra'() {
     const J = await abrir(); for (const u of ['', 'http://a.b/c', 'javascript:alert(1)', 'https://a.b/"x']) { assert.strictEqual(J.roda(`opiniao(${JSON.stringify(u)})`), false, u); assert.strictEqual(J.el('a-opiniao').hidden, true); } assert(J.roda("opiniao('https://exemplo.com/f')")); assert.strictEqual(J.el('a-opiniao2').hidden, false); assert.strictEqual(J.el('a-opiniao').href, 'https://exemplo.com/f'); assert(J.roda("OPINIAO === '' || /^https:/.test(OPINIAO)"));
   },
   'versão: o carimbo acompanha os arquivos, senão o celular não saberia que há novidade'() {
-    const { calcula } = require('./versao.js'), d = path.join(__dirname, '..', 'v2'), v = calcula(), html = fs.readFileSync(d + '/index.html', 'utf8'); assert.strictEqual(JSON.parse(fs.readFileSync(d + '/versao.json', 'utf8')).v, v, 'rode node testes/versao.js antes de publicar'); assert(html.includes(`data-versao="${v}"`)); assert.strictEqual((html.match(new RegExp('\\?v=' + v + '"', 'g')) || []).length, 6);
+    const { calcula } = require('./versao.js'), d = path.join(__dirname, '..', 'v2'), v = calcula(), html = fs.readFileSync(d + '/index.html', 'utf8'); assert.strictEqual(JSON.parse(fs.readFileSync(d + '/versao.json', 'utf8')).v, v, 'rode node testes/versao.js antes de publicar'); assert(html.includes(`data-versao="${v}"`)); assert.strictEqual((html.match(new RegExp('\\?v=' + v + '"', 'g')) || []).length, 2);
   },
   'código: sem alert, sem onclick, chaves do CSS fechadas'() {
-    const d = path.join(__dirname, '..', 'v2'), css = fs.readFileSync(d + '/style.css', 'utf8'), html = fs.readFileSync(d + '/index.html', 'utf8'), js = fs.readFileSync(d + '/js/game.js', 'utf8'); let n = 0; for (const c of css) { if (c === '{') n++; if (c === '}') assert(--n >= 0, 'chave sobrando no CSS'); } assert.strictEqual(n, 0); assert(!/\son\w+\s*=/.test(html)); assert(!/\balert\(/.test(js));
+    const d = path.join(__dirname, '..', 'v2'), css = fs.readFileSync(d + '/style.css', 'utf8'), html = fs.readFileSync(d + '/index.html', 'utf8'), js = fs.readFileSync(d + '/../fonte/js/game.js', 'utf8'); let n = 0; for (const c of css) { if (c === '{') n++; if (c === '}') assert(--n >= 0, 'chave sobrando no CSS'); } assert.strictEqual(n, 0); assert(!/\son\w+\s*=/.test(html)); assert(!/\balert\(/.test(js));
     for (const m of js.matchAll(/(?:\$|on)\('([\w-]+)'(?:\)|,)/g)) { const i = m[1]; if (!/^(p-|b-$)/.test(i)) assert(html.includes(`id="${i}"`), 'o código usa #' + i + ', que não existe na página'); }
   }
 };
