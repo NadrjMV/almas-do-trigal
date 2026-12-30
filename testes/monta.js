@@ -11,7 +11,12 @@ const TRAVA = `const requestAnimationFrame = window.requestAnimationFrame.bind(w
 for (const o of [Math, JSON, Array.prototype]) for (const k of Object.getOwnPropertyNames(o)) if (typeof o[k] === 'function' && k !== 'constructor') Object.defineProperty(o, k, { writable: false, configurable: false });
 for (const o of [Object.prototype, Array.prototype, Math, JSON]) Object.preventExtensions(o);
 `;
-const fechado = () => `(() => {\n'use strict';\n${TRAVA}${um(fontes(), "const CHAVE = '';", `const CHAVE = '${CHAVE}';`)}\n})();\n`;
+// nomes trocados por letras, sem comentários nem quebras: dificulta a leitura, não impede
+function embaralha(t) {
+  let T; try { T = require(path.join(process.env.APPDATA || '', 'npm/node_modules/terser')); } catch { try { T = require('terser'); } catch { throw new Error('falta o terser: npm install -g terser'); } }
+  return T.minify_sync(t, { ecma: 2020, compress: { passes: 2 }, mangle: true, format: { comments: false } }).code + '\n';
+}
+const fechado = () => embaralha(`(() => {\n'use strict';\n${TRAVA}${um(fontes(), "const CHAVE = '';", `const CHAVE = '${CHAVE}';`)}\n})();\n`);
 function monta() {
   fs.writeFileSync(path.join(R, 'v2/jogo.js'), fechado());
   const h = le('v2/index.html').replace(/ data-(versao|quando)="[^"]*"/g, '').replace(/<title>[^<]*/, '<title>TESTE, Almas do Trigal').replace(/<script src="jogo\.js[^>]*><\/script>/, () => '<script>\n' + um(fontes(), "SAVE = 'almas-do-trigal-2';", "SAVE = 'almas-teste';") + '\n</script>');

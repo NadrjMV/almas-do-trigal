@@ -45,10 +45,10 @@ const NO = Object.fromEntries(NOS.map(n => [n.id, n]));
 let G = { souls: 0, total: 0, season: 0, ciclo: 0, lv: {}, sem: 0, raiz: {}, papeis: [], time: 0, cut: 0, seen: {}, opt: { m: .8, f: .8, giro: 1, qual: 'auto', fps: 1 }, st: { ouro: 0, campos: 0, reacao: 0 }, campo: {}, diario: [], foice: 0, fim: 0, clima: 0, achados: {}, rota: null };
 const CARO = 2; // as melhorias encarecem por ano no mesmo passo em que as almas dobram
 // do ano 2 em diante os últimos níveis pesam mais, para o campo durar: [preço geral, aumento por nível]
-const PESOS = [[1, 1], [2.2, 1.17], [3.6, 1.18], [6, 1.19]], peso = () => PESOS[Math.min(G.ciclo, 3)];
+const PESOS = [[1, 1], [2.2, 1.17], [3.6, 1.18], [6, 1.19]], custo = (o, n, l) => { const p = PESOS[Math.min(o.ciclo, 3)]; return Math.round(n.c * (n.pai || n.max === 1 ? 1.6 : 1.25) * (n.g * 1.24 * (n.max > 1 ? p[1] : 1)) ** l * p[0] * (1 - .06 * (o.raiz.barato || 0)) * CARO ** o.ciclo); };
 const L = id => G.lv[id] || 0, Z = id => G.raiz[id] || 0,
   val = id => NO[id].f(L(id)) + (id === 'feixe' ? Z('toque') * 2 : id === 'ouro' ? Z('brilho') * .003 : 0) * 1 || 0,
-  cost = n => Math.round(n.c * (n.pai || n.max === 1 ? 1.6 : 1.25) * (n.g * 1.24 * (n.max > 1 ? peso()[1] : 1)) ** L(n.id) * peso()[0] * (1 - .06 * Z('barato')) * CARO ** G.ciclo), mult = () => (1 + .5 * Z('dobro')) * 2 ** G.ciclo;
+  cost = n => custo(G, n, L(n.id)), mult = () => (1 + .5 * Z('dobro')) * 2 ** G.ciclo;
 
 // ---------- capítulos ----------
 const CAPS = [
@@ -508,7 +508,8 @@ function mapa() { // o que falta, visto de cima
   mctx.save(); mctx.translate(p(pl.x), pz(pl.z)); mctx.rotate(pl.yaw); mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.moveTo(0, -5); mctx.lineTo(3.2, 3.5); mctx.lineTo(0, 2); mctx.lineTo(-3.2, 3.5); mctx.fill(); mctx.restore();
 }
 let busy = false; const raf = () => new Promise(r => { let d; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
-function herdar() { G.lv = {}; G.pago = null; G.campo = {}; G.souls = Z('bolsa') ? Math.round(60 * 3.2 ** (Z('bolsa') - 1)) * CARO ** G.ciclo : 0; shown = G.souls; if (Z('mofo')) G.lv.esporo = 1; if (Z('viva')) G.lv.viva = 1; }
+const bolsa = o => o.raiz.bolsa ? Math.round(60 * 3.2 ** (o.raiz.bolsa - 1)) * CARO ** o.ciclo : 0;
+function herdar() { G.lv = {}; G.pago = null; G.campo = {}; G.souls = bolsa(G); shown = G.souls; if (Z('mofo')) G.lv.esporo = 1; if (Z('viva')) G.lv.viva = 1; }
 async function nextSeason(ate, rota) {
   const n = typeof ate === 'number' ? ate : G.season + 1; $('fim').hidden = true; dimTo = 0; await new Promise(r => setTimeout(r, 1300)); busy = true; if (n >= CAPS.length) { G.season = 0; G.ciclo++; } else G.season = n; back = 'jogo'; view = 'melhorias'; herdar(); Snd.season(G.season);
   adeus = finalT = aurora = raj = bando2 = 0; if (chuva) Snd.chuva(0); chuva = 0; estrela = null; soltas.length = borbo.length = 0; evT = 90 + Math.random() * 90;
@@ -529,13 +530,23 @@ function selo(t) { // resumo de 128 bits do texto junto com a chave
   return [a ^ b ^ c ^ d, b ^ a, c ^ a, d ^ a].map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
 }
 const sela = t => CHAVE ? t.slice(0, -1) + ',"selo":"' + selo(t) + '"}' : t;
-function plausivel(o) { // o que está salvo cabe no que dá para ter jogado? Limites bem folgados: só números impossíveis ficam de fora
-  const campos = o.ciclo * CAPS.length + o.season, dobra = 2 ** o.ciclo, bolsa = 3e4 * dobra, nivel = (t, n) => Object.hasOwn(t, n.id) ? t[n.id] : 0;
-  if (o.cut < campos * 5000 || o.cut > (campos + 1) * 2.2 * TOTAL || o.time < campos * 20) return false;
-  if (o.total > (o.cut + 40 * (o.time + 600) + 6000 * (campos + 1)) * 900 * dobra || o.souls > o.total + bolsa) return false;
-  let gasto = 0, sementes = o.sem; for (const n of NOS) if (n.id !== 'esporo' && n.id !== 'viva') for (let l = 0; l < nivel(o.lv, n); l++) gasto += n.c * n.g ** l * .5;
-  for (const r of RAIZES) for (let l = 0; l < nivel(o.raiz, r); l++) sementes += r.c + r.i * l;
-  return gasto <= o.total + bolsa && sementes <= (campos + 1) * 60 + 60 && new Set(o.papeis).size === o.papeis.length;
+function plausivel(o) { // cabe no que dá para ter jogado até aqui? O teto sai do próprio progresso: espigas, douradas, tempo, raízes e melhorias
+  const niv = (q, id) => Object.hasOwn(q, id) ? q[id] : 0, rz = id => niv(o.raiz, id), lv = id => niv(o.lv, id), c = o.campo || {}, st = o.st || {}, cut = c.cut || 0, ouros = c.ouro || 0, almas = c.almas || 0;
+  const campos = o.ciclo * CAPS.length + o.season, vezes = (1 + .5 * rz('dobro')) * 2 ** o.ciclo, soltas = (t, n) => 40 * (t / 1.5 + 10 * n), achado = .03 * TOTAL;
+  // o jogo inteiro
+  if (o.cut < campos * 5000 || o.cut > (campos + 1) * 2 * TOTAL || o.time < campos * 20 || cut > o.cut || almas > o.total * 1.001 + 1) return false;
+  if (o.total > ((o.cut + 14 * (st.ouro || 0)) * 6 + soltas(o.time, campos + 1) + achado * (campos + 1)) * 9 * vezes) return false;
+  // este campo: o que rendeu, e o que sobrou depois de pagar as melhorias
+  const sorte = (.003 * (lv('ouro') + rz('brilho'))) * (c.safra ? 2 : 1) + (c.safra ? .003 : 0);
+  if (cut > TOTAL * ((c.safra || 0) + 1) || ouros > cut * sorte * 1.4 + 80 + (o.clima === 3 ? 2500 : 0)) return false;
+  if (almas > ((cut + 14 * ouros) * (lv('hora') ? 3 : 1) * (o.clima === 2 ? 2 : 1) + (o.ciclo >= 2 || o.clima === 1 ? soltas(c.t || 0, 1) : 0) + achado) * (1 + lv('alma')) * vezes * 1.02 + 5) return false;
+  let gasto = 0; for (const n of NOS) for (let l = (n.id === 'esporo' && rz('mofo')) || (n.id === 'viva' && rz('viva')) ? 1 : 0; l < lv(n.id); l++) gasto += custo(o, n, l);
+  if (o.souls + gasto > (bolsa(o) + almas) * 1.01 + 50) return false;
+  // sementes: o que cada campo terminado pagou, os papéis e os achados
+  const feitos = campos + (o.pago ? 1 : 0), dia = (o.diario || []).slice(-feitos || Infinity); let ganhas = (feitos - dia.length) * 45 + o.papeis.length + 5, usadas = o.sem;
+  for (const d of dia) ganhas += 6 + d.cap + d.n / 3; for (const a of Object.values(o.achados || {})) ganhas += a.n + 2;
+  for (const r of RAIZES) for (let l = 0; l < rz(r.id); l++) usadas += r.c + r.i * l;
+  return usadas <= ganhas && new Set(o.papeis).size === o.papeis.length;
 }
 function abreSalvo(t) { // devolve o progresso, ou null se foi mexido por fora. Cópias de antes do selo entram se forem plausíveis
   try {
